@@ -19,6 +19,35 @@ An entry outside "Changes to model results" leaves results unchanged.
 
 ## [Unreleased]
 
+### Breaking changes
+
+- A scenario year that is not in the CO2 table now gives an `ArgumentError`
+  from `greb_model!`, before the spin-up. Before, it was an `ErrorException`
+  with the same message.
+
+### Changes to model results
+
+- The saturation specific humidity floor in `hydro!` is lowered from 1e-8 to
+  1e-30 kg/kg. Measured against 2.4.0 with
+  `tools/checks/bit_identity.jl` at 1 and 2 threads: bit-identical in all 1320
+  arrays of the standard cases, and in 12 of 14 long cases (5 control and 50
+  scenario years), including every case with a minimum `Ts` above 173 K.
+  Control years are identical in all 14. Only runs with cells below about
+  173 K change, in the scenario years: obliquity table rows 40 and 0 differ
+  from 2.4.0 by a normwise `Ts` difference of 1.9e-2 and 2.6e-2 (largest
+  difference 6.0 K and 8.3 K). The obliquity 40 case moves closer to the
+  Fortran: its largest difference from the Fortran falls from 5.83 K to 1.10 K.
+
+### Features
+
+- `CITATION.cff`: how to cite the package.
+
+### Documentation
+
+- The Tutorial has a section "Extreme inputs can diverge": the input regions
+  that give NaN without a warning, the tested safe values, and what the
+  `RangeCheck` limits mean.
+
 ## [2.4.0] - 2026-11-21
 
 ### Breaking changes

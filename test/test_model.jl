@@ -114,6 +114,8 @@ end
         # A table that lacks a scenario year stops the run at once, before the spin-up and control run
         @test_throws "No CO2 data for year 1951" greb_model!(RunSpec(ctrl=1, scnr=2),
             cfg; jld2_dir="", allow_uninitialized=true)
+        @test_throws ArgumentError greb_model!(RunSpec(ctrl=1, scnr=2),
+            cfg; jld2_dir="", allow_uninitialized=true)
     end
 end
 

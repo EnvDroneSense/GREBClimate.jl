@@ -1,0 +1,60 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below. For the model itself, also cite the GREB papers listed under references."
+type: software
+title: "GREBClimate.jl"
+version: 2.4.0
+date-released: 2026-11-21
+authors:
+  - family-names: "Struys"
+    given-names: "Thomas"
+    orcid: "https://orcid.org/0009-0001-8571-7902"
+    affiliation: "Ghent University (UGent)"
+  - family-names: "Stock"
+    given-names: "Michiel"
+    orcid: "https://orcid.org/0000-0003-0903-6061"
+    affiliation: "Ghent University (UGent)"
+  - family-names: "Dommenget"
+    given-names: "Dietmar"
+    orcid: "https://orcid.org/0000-0002-5129-7719"
+    affiliation: "Monash University"
+repository-code: "https://github.com/EnvDroneSense/GREBClimate.jl"
+url: "https://EnvDroneSense.github.io/GREBClimate.jl/stable/"
+license: MIT
+keywords:
+  - climate model
+  - energy balance
+  - Julia
+  - GREB
+abstract: >
+  A Julia translation of the Globally Resolved Energy Balance (GREB) climate
+  model, originally developed by Dietmar Dommenget and colleagues at Monash
+  University.
+references:
+  - type: article
+    authors:
+      - family-names: "Dommenget"
+        given-names: "Dietmar"
+      - family-names: "Flöter"
+        given-names: "Janine"
+    title: "Conceptual understanding of climate change with a globally resolved energy balance model"
+    journal: "Climate Dynamics"
+    volume: 37
+    start: 2143
+    end: 2165
+    year: 2011
+    doi: "10.1007/s00382-011-1026-0"
+  - type: article
+    authors:
+      - family-names: "Stassen"
+        given-names: "Christian"
+      - family-names: "Dommenget"
+        given-names: "Dietmar"
+      - family-names: "Loveday"
+        given-names: "Nick"
+    title: "A hydrological cycle model for the Globally Resolved Energy Balance (GREB) model v1.0"
+    journal: "Geoscientific Model Development"
+    volume: 12
+    start: 425
+    end: 440
+    year: 2019
+    doi: "10.5194/gmd-12-425-2019"

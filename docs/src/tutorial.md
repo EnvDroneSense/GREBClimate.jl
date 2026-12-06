@@ -183,6 +183,48 @@ check.seen                    # lowest and highest value of each field
 change by the sum of its flows. Both have docstrings in the
 [API Reference](@ref), and [Diagnostics](dev/diagnostics.md) shows a budget report.
 
+## Extreme inputs can diverge
+
+The model does not restrict its inputs, so you can push it to extremes. Some
+valid inputs make the model heat without bound until `Ts` becomes NaN. The run
+does not stop and does not warn: it returns a result full of NaN. Only an
+observer such as `RangeCheck` (section 6) notices. The model has no guard against
+this, so check runs with unusual inputs yourself.
+
+The known fragile regions, found by sweeping the inputs with the default
+physics and `SpinUp(3)` (50 scenario years):
+
+| Input | Safe (tested) | Out of range but finite | NaN |
+|:------|:--------------|:------------------------|:----|
+| `SolarTable(:eccentricity, row)` | rows 15 to 45 | rows 6 to 14 and 46 to 53 | rows 0 to 5 and 54 to 60 |
+| `SolarTable(:obliquity, row)` | rows 0 to 155 | rows 160 to 230 (`Ts` up to 379 K) | none found |
+| `EarthSunDistance(percent)` | -3 % and above, up to +1000 % | -5 % (-7 % has `Ts` 363 K) | -7.5 % and below |
+| `SolarConstant(offset)` | -600 to +100 W/m² | +225 W/m² | +250 W/m² and above |
+| CO₂ | up to 3400 ppm | 5000 ppm and above | 50000 ppm |
+
+Warm extremes combine: CO₂ above about 2000 ppm with a hot orbit, or an
+extremely warm scenario of any kind, can leave the range or give NaN even when
+each input alone is safe. Switching processes off can also make a run diverge,
+and several switches together do so more often. Tested: `humidity = :uniform`
+with the default hydrology under `SpinUp(3)` gives NaN; `vapor_diffusion =
+false` with `mscm_hydrology()` gives temperatures from 52 to 450 K. The
+`Stored` and `NoCorrections` corrections diverge with the default hydrology as
+described in step 3. A scenario with default `Processes()`, `SpinUp` and the
+presets is safe.
+
+To check a run, pass `GREBClimate.RangeCheck()` as the `observer` (section 6) and
+test `GREBClimate.in_range(check)` and `check.first`. Its default limits are
+`Ts` and `Ta` 100 to 360 K, `To` 250 to 330 K and `q` 0 to 0.08 kg/kg; they are
+meant for the default model and lie well outside every preset. They can flag
+a finite run: a run with `atmosphere = false` leaves the `Ta` limit (its `Ta`
+is not a physical air temperature), and a hot orbit row can leave the `Ts` or
+`q` limit while still giving finite numbers. Read `check.seen` and
+`check.first` before treating a flag as a failure, or pass wider limits.
+
+At the cold end there is a numerical limit, not a divergence. The saturation
+specific humidity has a floor of 1e-30 kg/kg, which only matters at extreme
+cold, far below any preset or tested run. Temperatures are floored at `min_T_K` (40 K) in the time step.
+
 ## Data-free runs
 
 Some runs need no dataset: tests of the configuration or the CO₂-scenario
