@@ -68,7 +68,7 @@ function hydro!(ws::ModelWorkspace, Ts, q, fields::ClimateFields, slice::Int, p:
         for j in 1:ydim
             @inbounds @fastmath @simd ivdep for i in 1:xdim
                 T = Ts[i, j] - 273.15f0
-                qs = max(_qsat_scale * fastexp(_qsat_a * T / (T + _qsat_b)) * wz_air[i, j], 1.0f-8)
+                qs = max(_qsat_scale * fastexp(_qsat_a * T / (T + _qsat_b)) * wz_air[i, j], 1.0f-30)
                 rq = q[i, j] / qs
 
                 u_val = u[i, j]
@@ -92,7 +92,7 @@ function hydro!(ws::ModelWorkspace, Ts, q, fields::ClimateFields, slice::Int, p:
         for j in 1:ydim
             @inbounds @fastmath @simd ivdep for i in 1:xdim
                 T0 = Ts[i, j] - 273.15f0
-                qs0 = max(_qsat_scale * fastexp(_qsat_a * T0 / (T0 + _qsat_b)) * wz_air[i, j], 1.0f-8)
+                qs0 = max(_qsat_scale * fastexp(_qsat_a * T0 / (T0 + _qsat_b)) * wz_air[i, j], 1.0f-30)
                 rq = q[i, j] / qs0
 
                 Tskin = ifelse(@is_land(z_topo[i, j]), Ts[i, j] + 5.0f0, Ts[i, j] + 1.0f0)
@@ -121,7 +121,7 @@ function hydro!(ws::ModelWorkspace, Ts, q, fields::ClimateFields, slice::Int, p:
         for j in 1:ydim
             @inbounds @fastmath @simd ivdep for i in 1:xdim
                 T = Ts[i, j] - 273.15f0
-                qs = max(_qsat_scale * fastexp(_qsat_a * T / (T + _qsat_b)) * wz_air[i, j], 1.0f-8)
+                qs = max(_qsat_scale * fastexp(_qsat_a * T / (T + _qsat_b)) * wz_air[i, j], 1.0f-30)
                 rq = q[i, j] / qs
 
                 u_val = u[i, j]
@@ -146,7 +146,7 @@ function hydro!(ws::ModelWorkspace, Ts, q, fields::ClimateFields, slice::Int, p:
         for j in 1:ydim
             @inbounds @fastmath @simd ivdep for i in 1:xdim
                 T = Ts[i, j] - 273.15f0
-                qs = max(_qsat_scale * fastexp(_qsat_a * T / (T + _qsat_b)) * wz_air[i, j], 1.0f-8)
+                qs = max(_qsat_scale * fastexp(_qsat_a * T / (T + _qsat_b)) * wz_air[i, j], 1.0f-30)
                 rq = q[i, j] / qs
 
                 wind = wind_speed[i, j]
