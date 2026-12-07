@@ -32,9 +32,9 @@ makedocs(
         "Time and calendar" => "time.md",
         "Plots and notebook" => [
             "Overview" => "viz/index.md",
-            "The plots" => "viz/plots.md",
+            "Plots" => "viz/plots.md",
             "Building blocks" => "viz/tools.md",
-            "Reading the plots" => "viz/interpreting.md",
+            "Interpretation" => "viz/interpreting.md",
         ],
         "Configuration" => "configuration.md",
         "Developer tools" => [

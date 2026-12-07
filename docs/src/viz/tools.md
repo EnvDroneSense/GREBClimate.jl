@@ -1,25 +1,23 @@
 # Building blocks
 
-The plots are built from a few functions that you can use for plots of your own.
-`reductions.jl` and `regions.jl` need no plotting package; the plots add Plots.jl on top.
-A record is a `NamedTuple` of lon x lat matrices, one per month; the grid size is read
-from the data.
+The plots use a few functions. You can reuse them in your own plots. `reductions.jl` and `regions.jl` need no plotting package. The plots add Plots.jl on top. A record is a `NamedTuple` of lon x lat matrices, one per month. The grid size is read from the data.
 
 ## Numbers from records
 
 | Function | Returns |
 |:---------|:--------|
-| `series(records, var; mask)` | The area-weighted mean of `var` per record; over a mask when given |
-| `annual(s, times)` | The calendar-year means of a monthly series, whole years only |
-| `seasonal_cycle(records, var, times)` | The mean of each calendar month over the whole years |
-| `field(records, var; month)` | One grid: the time mean (`:mean`), the last month (`:last`) or month `n` |
+| `series(records, var; mask)` | The area-weighted mean of `var` for each record. With `mask`, the mean covers only the masked cells |
+| `annual(s, times)` | The calendar-year means of a monthly series (Whole years only) |
+| `seasonal_cycle(records, var, times)` | The mean of each calendar month, over all whole years |
+| `field(records, var; month)` | One grid. `:mean` gives the time mean, `:last` the last month, `n` month `n` |
 | `zonal_mean(records, var; month)` | The mean over longitude, one value per latitude |
 | `hovmoller(records, var)` | The zonal mean per month, as `(months, latitudes, matrix)` |
 | `map_frames(records, var; step)` | One grid per month or per year |
 | `to_absolute(anomaly, control)` | A scenario anomaly with the control's calendar-month means added back |
 | `lats(ny)`, `lons(nx)`, `area_weights(nx, ny)` | Cell-centre coordinates and `cos(latitude)` weights |
 
-The weights matter: a plain `mean` over-weights the polar rows (see [Reading the plots](interpreting.md)).
+!!! warning "Use the weighted mean"
+    A plain `mean` over-weights the polar rows (see [Interpretation](interpreting.md)).
 
 ## Masks and outlines
 
@@ -57,11 +55,10 @@ plot(y; xlabel = "year", ylabel = "K", label = "land")
 p = GREBViz.geomap(field(result.scnr, :precip); fields = fields, title = "Precipitation change")
 ```
 
-## Not included
+## Not yet included
 
 | Idea | Why not |
 |:-----|:--------|
-| Real coastlines (Natural Earth) | Adds a data dependency and shows detail the 3.75 degree grid cannot resolve; the cell outline shows what the model sees as land |
+| Real coastlines (Natural Earth) | Adds a data dependency and shows detail that the 3.75 degree grid cannot resolve. The cell outline shows what the model sees as land |
 | Another backend (Makie, for hover values) | Would rewrite the plots; Plots.jl with GR is enough for static figures and the notebook |
 | A Gregory plot, a land/ocean split plot, a polar projection | Not needed yet; `series(...; mask)` already gives the numbers for the first two |
-| One shared set of reductions with the package and `tools/` | `viz/` has its own environment and does not import the model, which keeps its tests free of the dataset |
