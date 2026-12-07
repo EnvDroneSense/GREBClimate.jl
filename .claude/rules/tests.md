@@ -4,14 +4,13 @@ paths: ["test/**/*.jl"]
 
 # Tests (layout and commands: test/README.md)
 
-## Before running tests
+## Running and registering
 
-- Run `julia --project=. test/support/changed.jl` (`--run` runs the files it prints). It maps `git diff` to test files through `SOURCE_MAP` in `test/support/selection.jl`; a path it does not name runs the full suite.
-- The full suite is the gate before the user commits, not the loop.
+- `test/support/changed.jl` (`--run`) selects the files for the current diff. The full suite is the gate before the user commits.
 - Report what ran ("ran test_state.jl, 102 passed"). A subset proves only its files.
-- New test file: add a row to `SHARD` (file, CI shard, tier, cost in s). Tier: `smoke` under ~10 s; `standard` kernel, budget and preset files; `full` model runs and slow files.
-- New `src/` or `ext/` file: add a `SOURCE_MAP` row (`test_selection.jl` fails without it).
-- `Pkg.test()` forces `--check-bounds=yes` because the code indexes ghost-cell buffers by hand under `@inbounds`/`@turbo`. Never disable it.
+- New test file: add a `SHARD` row in `test/support/selection.jl`. Tier: `smoke` under ~10 s; `standard` kernel, budget and preset files; `full` model runs and slow files.
+- New `src/` or `ext/` file: add a `SOURCE_MAP` row there.
+- Never disable `--check-bounds=yes`: the code indexes ghost-cell buffers by hand under `@inbounds`/`@turbo`.
 
 ## Before adding a test
 
@@ -36,4 +35,4 @@ Add one only if it guards public-API behaviour or a physics or budget invariant,
 ## Guards that need upkeep
 
 - `test_invariants.jl` builds `all_kernels` from `names(GREBClimate; all=true)`: every `!` function in a kernel file, exported or not, needs a row in the `kernels` allocation table (equality-checked). `_` workers are skipped and covered through their wrapper; a new `_` worker with no wrapper is never checked, so give it one. The `signatures` table has no such check.
-- `test_enzyme.jl` runs only where Enzyme is found (default environment or a shared `enzyme` environment); elsewhere it skips. The main CI skips it; the `Optional tests` workflow runs it when `ext/` changes, weekly, or on demand.
+- `test_enzyme.jl` skips without Enzyme (see `test/README.md`).
