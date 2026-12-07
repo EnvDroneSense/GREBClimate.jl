@@ -3,7 +3,19 @@
 These tools turn the raw GREB files into the `.jld2` dataset and package it as release assets. Users never run them: they get the finished packs through `greb_data_dir()` (see [Input data](../data.md)).
 
 ```
-Data/ (raw .bin, .ctl, .txt)  --convert-->  greb_input_data/ (39 .jld2)  --package-->  dataset_packs/ (5 tar.xz)  --upload-->  GitHub release data-v2
+Data/                       raw .bin, .ctl, .txt             input
+  |
+  |  convert_greb_to_jld2.jl
+  v
+greb_input_data/            39 .jld2 files, 439 MB          local build
+  |
+  |  package_dataset.jl
+  v
+dataset_packs/              5 .tar.xz packs                 local build
+  |
+  |  paste DATA_PACKS into src/data.jl, then upload
+  v
+GitHub release data-v#      core, era, cmip5, enso, solar   published
 ```
 
 | File | Role |
@@ -12,7 +24,7 @@ Data/ (raw .bin, .ctl, .txt)  --convert-->  greb_input_data/ (39 .jld2)  --packa
 | `tools/dataset/fields.jl` | Reads `fields.toml` and answers which files exist and which pack each belongs to. |
 | `tools/dataset/convert_greb_to_jld2.jl` | Converts the raw files to `.jld2`. Each file gets its metadata and `dataset_version`. |
 | `tools/dataset/package_dataset.jl` | Checks the converted tree, builds one `tar.xz` per pack and prints the `DATA_PACKS` block. |
-| `tools/dataset/fetch_era5_data.py` | Experimental, not in use. It fetches ERA5 fields, but nothing in the dataset uses its output. |
+| `tools/dataset/fetch_era5_data.py` | **Experimental**, not in use. It fetches ERA5 fields, but nothing in the dataset uses its output. |
 
 ## Packs
 
@@ -20,11 +32,11 @@ Data/ (raw .bin, .ctl, .txt)  --convert-->  greb_input_data/ (39 .jld2)  --packa
 |:-----|------:|--------:|:------|:----------|
 | `core` | 17 | 103 MB | static fields, NCEP climatology, common fields, flux corrections, solar radiation, CO2 tables | every run |
 | `era` | 4 | 38 MB | ERA-Interim climatology | `dataset = :era` |
-| `cmip5` | 5 | 54 MB | CMIP5 RCP8.5 anomalies | the `:rcp85_boundary` experiment |
-| `enso` | 10 | 121 MB | El Nino and La Nina anomalies | `:elnino`, `:lanina` |
+| `cmip5` | 5 | 54 MB | CMIP5 RCP8.5 anomalies | `:rcp85_boundary` |
+| `enso` | 10 | 121 MB | El Niño and La Niña anomalies | `:elnino`, `:lanina` |
 | `solar` | 3 | 4 MB | paleo and orbital solar tables | `:paleo_231kyr`, `:paleo_solar_modern_co2`, `:eccentricity`, `:obliquity` |
 
-A file belongs to the pack named on its line in `fields.toml`. When a file is missing, the loaders take the pack to suggest from `_OPTIONAL_PACK_FILES` in `src/data.jl`. The dataset tools test checks that the two lists agree.
+A file belongs to the pack named on its line in `fields.toml`. When a file is missing, the loaders suggest the pack from `_OPTIONAL_PACK_FILES` in `src/data.jl`. The dataset tools test checks that the two lists agree.
 
 ## Build
 
@@ -33,9 +45,14 @@ julia --project=. tools/dataset/convert_greb_to_jld2.jl Data greb_input_data
 julia --project=. tools/dataset/package_dataset.jl greb_input_data dataset_packs
 ```
 
-The converter stops at the first failure. It skips raw files that the model never reads; `--all` converts them for inspection, but the packager rejects such a tree. The packager checks the tree before it builds anything. Every file the model reads must be present, no other file may be, and each file must carry its metadata. A correct build prints `39 .jld2 files, 438.8 MB unpacked` and the pack sizes above. Any other count means the tree is wrong.
+The converter stops at the first failure and skips raw files that the model never reads. `--all` converts them for inspection, but the packager rejects such a tree. Before it builds, the packager checks that every file the model reads is present, that no other file is, and that each file has its metadata. A correct build prints `39 .jld2 files, 438.8 MB unpacked` and the pack sizes above. Any other count means the tree is wrong.
 
-The archives are reproducible. Entries are sorted, owner and group are zeroed, the timestamp is pinned and `xz` runs on one thread, so the same input always gives the same checksums. Never change the pinned `--mtime`. If a plain regeneration changes a checksum, either the data changed or the GNU `tar` or `xz` version differs, so find out which before you use the new value. The checksum that counts is the one of the file you upload.
+The archives are reproducible. Entries are sorted, owner and group are zeroed, the timestamp is pinned and `xz` runs on one thread, so the same input always gives the same checksums.
+
+!!! warning "Checksums"
+    Never change the pinned `--mtime`. The checksum that counts is the one of the file you upload.
+
+If a plain regeneration changes a checksum, either the data changed or the GNU `tar` or `xz` version differs, so find out which before you use the new value.
 
 ## Publish
 
@@ -56,7 +73,10 @@ gh release create data-v2 dataset_packs/greb_input_data-v2-*.tar.xz --repo EnvDr
 # gh release upload data-v2 dataset_packs/*.tar.xz --clobber --repo EnvDroneSense/GREBClimate.jl
 ```
 
-When the file format changes, raise `DATASET_VERSION` in `src/data.jl` and in `tools/dataset/fields.jl`, and use a new tag such as `data-v3`. The DataDep name contains the version, so an older cached dataset is never mistaken for the new one. Do not replace assets that older installs may have cached.
+When the file format changes, raise `DATASET_VERSION` in `src/data.jl` and in `tools/dataset/fields.jl`, and use a new tag such as `data-v3`. The DataDep name contains the version, so an older cached dataset is never mistaken for the new one.
+
+!!! warning "Published assets"
+    Do not replace assets that older installs may have cached.
 
 ## Verify
 
@@ -69,7 +89,7 @@ for p in core era cmip5 enso solar; do
 done
 ```
 
-A `200` for each pack means the assets are reachable. The download path only runs when no local dataset exists. Test it in a clean checkout, a container or a temporary depot (`JULIA_DEPOT_PATH`), with `GREB_DATA` unset and `DATADEPS_ALWAYS_ACCEPT=true`, by calling `greb_data_dir()`. Do not move `greb_input_data/` aside to simulate this: a rename-and-restore once destroyed the directory.
+A `200` for each pack means the assets are reachable. The download path only runs when no local dataset exists. Test it in a clean checkout, a container or a temporary depot (`JULIA_DEPOT_PATH`), with `GREB_DATA` unset and `DATADEPS_ALWAYS_ACCEPT=true`, by calling `greb_data_dir()`.
 
 ## Failures
 

@@ -1,6 +1,6 @@
 # Developer tools
 
-The scripts in `tools/` and the timing harness in `benchmark/` are for maintainers. Nobody needs them to use the package. Run each from the repository root, the tools with `julia --project=. tools/<folder>/<script>.jl`. This section has one page per group of tools; every group has a page here, and `tools/README.md` keeps one row per script.
+The scripts in `tools/` and the timing harness in `benchmark/` are for maintainers. Run each from the repository root, the tools with `julia --project=. tools/<folder>/<script>.jl`. This section has one page per group of tools; every group has a page here, and `tools/README.md` keeps one row per script.
 
 | Folder | Purpose | Page |
 |:-------|:--------|:-----|
@@ -16,5 +16,3 @@ The scripts in `tools/` and the timing harness in `benchmark/` are for maintaine
 | - | Float32, allocation, `@turbo`, formatting and the docs build | [Code conventions](conventions.md) |
 
 Experiments that answer a climate question, such as the effective climate sensitivity, are in the separate repository [GREBExperiments](https://github.com/EnvDroneSense/GREBExperiments), not here.
-
-Scripts that run the model read the local dataset with `greb_data_dir(; allow_download=false)` and never download it.

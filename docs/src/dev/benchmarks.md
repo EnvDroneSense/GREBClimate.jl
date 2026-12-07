@@ -1,6 +1,6 @@
 # Benchmarks
 
-`benchmark/run.jl` times the model. It asserts nothing about results: the test suite is the correctness gate, and allocations are checked by `test/test_invariants.jl`. The full list of flags is in `benchmark/README.md`. To find which function or line holds the time, see [Profiling](profiling.md). To compare with the original Fortran model, see [Fortran comparison](fortran.md).
+`benchmark/run.jl` times the model. It asserts nothing about the results: the test suite is the correctness gate, and allocations are checked by `test/test_invariants.jl`. The full list of flags is in `benchmark/README.md`. To find which function or line holds the time, see [Profiling](profiling.md). To compare with the original Fortran model, see [Fortran comparison](fortran.md).
 
 ```bash
 julia --project=benchmark -t 2,0 benchmark/run.jl <mode> [--flag=value ...]
@@ -44,35 +44,39 @@ machine state: NOISY (calibration 2.02x the best; runs spread 1.18x) - do not qu
 
 | Line | Meaning |
 |:-----|:--------|
-| `calibration loop` | A fixed loop, timed before and after the run and compared with the best time this machine has given for it. A ratio above 1.05 marks the run NOISY |
+| `calibration loop` | A fixed loop, timed before and after the run and compared with the best time this machine has given for it. |
 | `median / minimum of the runs` | Above 1.05 also marks the run NOISY |
 | `machine state: quiet` or `NOISY (...)` | Quote the timings only when quiet; the reason is in brackets |
 | `self-check ... OK` | `compare` only: the copy of the baseline measured within 1 % of 1.000 |
 
 Every run also appends one line per variant to `benchmark/results/<date>.csv` (git-ignored).
 
+!!! warning "Noisy runs"
+    Do not quote timings from a run that reports `NOISY`.
+
 ## Per kernel and comparison
 
 `kernels` prints the minimum and median of each kernel and its share of `step!`, one whole step:
 
-```julia
-julia> main(["kernels"])
-machine: processor load 90 %, mains, background: OneDrive,SearchIndexer
-calibration loop: 41.57 ms, 1.66x the best seen here (25.07 ms)
-Kernel timing (about 0.5 s each, single workspace, 2 thread(s) available but unused here):
-  circulation!(Ta)  min  215.40 µs   median  219.65 µs   ( 44.6% of step!)
-  circulation!(q)   min  226.60 µs   median  231.00 µs   ( 46.9% of step!)
-  SWradiation!      min    2.76 µs   median    2.77 µs   (  0.6% of step!)
-  LWradiation!      min   11.25 µs   median   12.20 µs   (  2.3% of step!)
-  hydro!            min    5.88 µs   median    6.05 µs   (  1.2% of step!)
-  deep_ocean!       min    1.95 µs   median    2.02 µs   (  0.4% of step!)
-  seaice!           min    3.10 µs   median    3.21 µs   (  0.6% of step!)
-  step!             min  483.40 µs   median  530.15 µs   (100.0% of step!)
-  (convergence! is inside circulation!(q); step! also holds the update loop, output! and
-   diagnostics!. For shares of a whole run use the profile mode)
-calibration loop after: 40.38 ms, 1.61x the best
-machine state: NOISY (calibration 1.66x the best) - do not quote these timings
-```
+!!! details "Sample output of kernels"
+    ```julia
+    julia> main(["kernels"])
+    machine: processor load 90 %, mains, background: OneDrive,SearchIndexer
+    calibration loop: 41.57 ms, 1.66x the best seen here (25.07 ms)
+    Kernel timing (about 0.5 s each, single workspace, 2 thread(s) available but unused here):
+      circulation!(Ta)  min  215.40 µs   median  219.65 µs   ( 44.6% of step!)
+      circulation!(q)   min  226.60 µs   median  231.00 µs   ( 46.9% of step!)
+      SWradiation!      min    2.76 µs   median    2.77 µs   (  0.6% of step!)
+      LWradiation!      min   11.25 µs   median   12.20 µs   (  2.3% of step!)
+      hydro!            min    5.88 µs   median    6.05 µs   (  1.2% of step!)
+      deep_ocean!       min    1.95 µs   median    2.02 µs   (  0.4% of step!)
+      seaice!           min    3.10 µs   median    3.21 µs   (  0.6% of step!)
+      step!             min  483.40 µs   median  530.15 µs   (100.0% of step!)
+      (convergence! is inside circulation!(q); step! also holds the update loop, output! and
+       diagnostics!. For shares of a whole run use the profile mode)
+    calibration loop after: 40.38 ms, 1.61x the best
+    machine state: NOISY (calibration 1.66x the best) - do not quote these timings
+    ```
 
 `compare` times the variants in a shuffled order each round and a second copy of the baseline as a control. It exits with 1 when that control is more than 1 % off. The sample below leaves out the machine lines, which are the same as in `kernels`:
 

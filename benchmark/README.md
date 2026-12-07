@@ -5,7 +5,7 @@ results: the test suite is the correctness gate, and a faster benchmark with a
 red suite is a regression. It needs the local dataset and never downloads it
 (`GREB_DATA` or `--data=DIR` overrides the location).
 
-It needs Chairmarks, which lives only in `benchmark/Project.toml` and is not a
+It needs **Chairmarks**, which lives only in `benchmark/Project.toml` and is not a
 dependency of the package. Set the environment up once, and again after updating
 the repository (it is not rebuilt for you):
 
