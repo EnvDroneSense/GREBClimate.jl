@@ -1,18 +1,26 @@
 # Input data
 
-The model reads a **JLD2** dataset ([JuliaIO/JLD2.jl](https://github.com/JuliaIO/JLD2.jl)):
-climatology, flux corrections, solar forcing and scenario tables, under one
-directory. Each field file stores an `Array{Float32}` under `"data"`, plus
-`"dim_names"`, `"description"`, `"units"`, `"source"`, `"period"` and
-`"dataset_version"`, and optionally `"coords"` (longitude and latitude in
-degrees, time in days from 1 January) and `"ctl"` (the original GrADS
-metadata). [`read_field`](@ref) returns the extra entries as `info`. The model computes in `Float32` too, so nothing is converted on load.
+The model reads a [JLD2](https://github.com/JuliaIO/JLD2.jl) dataset. The dataset holds the climatology, flux corrections, solar forcing, and scenario tables. All of them sit under one directory.
+
+Each field file stores an `Array{Float32}` under `"data"`. It also stores these entries:
+
+- `"dim_names"`
+- `"description"`
+- `"units"`
+- `"source"`
+- `"period"`
+- `"dataset_version"`
+
+Each file can also store these optional entries:
+
+- `"coords"`: longitude and latitude in degrees, and time in days from 1 January.
+- `"ctl"`: the original GrADS metadata.
+
+[`read_field`](@ref) returns the extra entries as `info`. The model computes in `Float32`, so it does not convert data on load.
 
 ## Getting the data
 
-At ~439 MB unpacked (a 321 MB download) the dataset is not committed to the repository.
-[`greb_data_dir`](@ref) fetches and caches it on first use via
-[DataDeps.jl](https://github.com/oxinabox/DataDeps.jl):
+At ~439 MB unpacked (a 321 MB download) the dataset is not committed to the repository. [`greb_data_dir`](@ref) fetches and caches it on first use via [DataDeps.jl](https://github.com/oxinabox/DataDeps.jl):
 
 ```julia
 using GREBClimate
@@ -20,7 +28,13 @@ dir    = greb_data_dir()        # asks, downloads (321 MB) and caches on first u
 fields = load_climatology(dir; dataset = :ncep)   # or :era
 ```
 
-It resolves in this order; only the last step touches the network:
+GREBClimate looks for the dataset in this order. Only the last step touches the network.
+
+1. An explicit path: `greb_data_dir("/path/to/greb_input_data")`
+2. `ENV["GREB_DATA"]`
+3. `greb_input_data/` folder in the package's top folder
+4. `GREB-input-data-v2` DataDep (if it was downloaded before)
+5. DataDep; downloaded after you confirm + verified with SHA256.
 
 | | Source |
 |--:|:-------|
@@ -30,51 +44,47 @@ It resolves in this order; only the last step touches the network:
 | 4 | the `GREB-input-data-v2` DataDep, if it was downloaded before |
 | 5 | the same DataDep, downloaded (after asking) and SHA256-verified |
 
-The download is cached under `~/.julia/scratchspaces/.../datadeps/GREB-input-data-v2`,
-so it happens once per machine. A dataset downloaded for GREBClimate 2.2.x
-(`GREB-input-data`) is not used and not deleted.
+The download is cached under `~/.julia/scratchspaces/.../datadeps/GREB-input-data-v2`. It downloads once per machine. A dataset from GREBClimate 2.2.x (`GREB-input-data`) is neither used nor deleted.
 
 ### Packs
 
-The dataset comes in five packs. The first download asks once whether to fetch
-the whole dataset (321 MB). Yes fetches all five packs without further questions.
-No fetches the core pack only, which is enough for a default run; `packs = :core`
-skips the question. A run that needs an optional pack stops with an error that
-names it, and [`download_greb_pack`](@ref) asks for and adds it. A cached dataset
-or a folder of your own is never extended automatically.
+The dataset comes in five packs. The first download asks whether to fetch the whole dataset (321 MB):
+
+- **Yes**: fetches all five packs (does not ask again)
+- **No**: fetches the `core` pack only. This is enough for a default run. 
+
+Use `packs = :core` to skip the question.
+
+If a run needs an optional pack, it stops with an error that names the pack. Call [`download_greb_pack`](@ref) to add it. The tool never adds packs to a cached dataset or to a folder you supply.
 
 | Pack | Files | Download | Needed for |
 |:-----|------:|---------:|:-----------|
 | `core` | 17 | 103 MB | every run |
 | `era` | 4 | 38 MB | `load_climatology(dir; dataset = :era)` |
-| `cmip5` | 5 | 54 MB | the `:rcp85_boundary` experiment |
-| `enso` | 10 | 121 MB | the `:elnino` and `:lanina` experiments |
-| `solar` | 3 | 4 MB | the `:paleo_231kyr`, `:paleo_solar_modern_co2`, `:eccentricity` and `:obliquity` experiments |
+| `cmip5` | 5 | 54 MB | `:rcp85_boundary` experiment |
+| `enso` | 10 | 121 MB | `:elnino` & `:lanina` experiments |
+| `solar` | 3 | 4 MB | `:paleo_231kyr`, `:paleo_solar_modern_co2`, `:eccentricity` and `:obliquity` experiments |
 
-Two environment variables matter:
+Two environment variables control downloads:
 
 | Variable | Effect |
 |:---------|:-------|
-| `DATADEPS_ALWAYS_ACCEPT=true` | Skip the download prompts and fetch everything. **Required** in CI or any non-interactive session, which otherwise blocks waiting on stdin. |
-| `DATADEPS_DISABLE_DOWNLOAD=true` | Make a would-be download throw instead. |
+| `DATADEPS_ALWAYS_ACCEPT=true` | Skip the download prompts and fetch everything |
+| `DATADEPS_DISABLE_DOWNLOAD=true` | Makes a download throw an error instead |
 
-The tests and benchmarks never download: they resolve with
-`allow_download=false`, which stops after step 4, and skip data-dependent work
-when no local copy exists.
+!!! warning "CI and non-interactive sessions"
+    Set `DATADEPS_ALWAYS_ACCEPT=true`. Without it the session blocks while it waits on stdin.
 
-In Pluto there is no terminal to answer the question. Run
-`using GREBClimate; greb_data_dir()` once in a REPL first; the download is cached
-for every project.
+The tests and benchmarks never download data. They resolve the dataset with `allow_download=false`. That stops after step 4 of the resolution order. Data-dependent work is skipped when no local copy exists.
+
+!!! tip "Pluto"
+    Pluto has no terminal to answer the download question. Run `using GREBClimate; greb_data_dir()` once in a REPL first. The download is cached for every project.
 
 ## Loading
 
-[`load_climatology`](@ref) *returns* a [`ClimateFields`](@ref) holding the
-climatology, grid geometry, flux corrections and solar table. It does not set
-global state: pass the value to [`greb_model!`](@ref) with `fields = ...`. You
-can hold several independent instances in one session, e.g. for parameter
-sweeps.
+[`load_climatology`](@ref) returns a [`ClimateFields`](@ref). The value holds the climatology, grid geometry, flux corrections, and solar table. It does not set global state. Pass the value to [`greb_model!`](@ref) with `fields = ...`. You can hold several independent instances in one session, for example for parameter sweeps.
 
-A bare `ClimateFields()` is all zeros, so `greb_model!` refuses it; runs that need no data opt in explicitly (see [Data-free runs](@ref)).
+A bare `ClimateFields()` holds only zeros. `greb_model!` refuses it. Runs that need no data must opt in. See [Data-free runs](@ref).
 
 ## Input checks
 
@@ -82,10 +92,10 @@ A loader refuses an input that would give a wrong result without an error. It ra
 
 | Check | Refused input |
 |:------|:--------------|
-| Dataset version | A file of another `dataset_version` |
-| Table size | A table of the wrong size, or with NaN or Inf. An ocean-only field may hold NaN at land cells |
-| CO2 file | A repeated year, or a value that is NaN, Inf or negative. The message gives the line |
-| Solar table | A table that is not `48 x 730`, or one with NaN or Inf |
+| Dataset version | A file with a different `dataset_version` |
+| Table size | A table of the wrong size, or one containing NaN or Inf. An ocean-only field may hold NaN at land cells |
+| CO2 file | A repeated year, or a value that is NaN, Inf, or negative. The error message gives the line |
+| Solar table | A table that is not `48 x 730`, or one containing NaN or Inf |
 | Data directory | A directory that does not exist |
 
 ## Directory structure
@@ -130,24 +140,28 @@ greb_input_data/                    # 39 files, ~439 MB
     └── historical_emissions_population.jld2   # not read by the model (11 KB)
 ```
 
-The CO2 tables of `ipcc_scenarios.jld2` carry a label, read with
-[`co2_scenario_label`](@ref): the `rcp*` tables hold an equivalent concentration
-(`:co2_equivalent`), the `ssp*` tables and `hist` hold CO2 only (`:co2`). The SSP
-tables use the historical record before 2009.
+The CO2 tables in `ipcc_scenarios.jld2` have a label. Read it with [`co2_scenario_label`](@ref).
+
+- The `rcp*` tables hold an equivalent concentration. Their label is `:co2_equivalent`.
+- The `ssp*` tables and `hist` hold CO2 only. Their label is `:co2`.
+
+The SSP tables use the historical record before 2009.
 
 ## Regenerating the data (maintainers)
 
-Not needed to run the model. The raw GREB `.bin` inputs are collated from
-several upstream sources and are not redistributed;
-[`DATA_README.md`](https://github.com/EnvDroneSense/GREBClimate.jl/blob/main/DATA_README.md)
-documents them.
+You do not need this to run the model.
+
+The raw GREB `.bin` inputs come from several upstream sources. They are not redistributed. [`DATA_README.md`](https://github.com/EnvDroneSense/GREBClimate.jl/blob/main/DATA_README.md) documents them.
 
 ```bash
 julia --project=. tools/dataset/convert_greb_to_jld2.jl <input_dir> [output_dir]   # default: greb_input_data/
 julia --project=. tools/dataset/package_dataset.jl greb_input_data dataset_packs
 ```
 
-The second command checks the tree against the tools' file list, builds the five
-reproducible `tar.xz` archives (needs GNU `tar` and `xz`) and prints the
-`DATA_PACKS` block to paste into `src/data.jl` before attaching the archives to
-the `data-v2` release. The full reference is the developer page "Dataset tools".
+The second command does three things:
+
+1. It checks the tree against the tools' file list.
+2. It builds the five reproducible `tar.xz` archives. This needs GNU `tar` and `xz`.
+3. It prints the `DATA_PACKS` block. Paste that block into `src/data.jl`.
+
+Attach the archives to the `data-v2` release after you paste the block. The full reference is the developer page "Dataset tools".
