@@ -3,11 +3,11 @@ module GREBClimate
 # =============================================================================
 # GREB - Globally Resolved Energy Balance model
 #
-# A global climate model that steps surface/air/ocean temperature and
-# humidity forward under shortwave/longwave radiation, hydrology, sea ice,
-# deep-ocean coupling, and atmospheric circulation (diffusion, advection,
-# moisture convergence). The Pluto notebook `viz/notebooks/GREB_explorer.jl`
-# runs it interactively; the package docs and README cover usage.
+# Steps surface, air and ocean temperature and humidity forward. It models
+# radiation, hydrology, sea ice, deep-ocean coupling and atmospheric
+# circulation (diffusion, advection and moisture convergence).
+# The Pluto notebook `viz/notebooks/GREB_explorer.jl` runs the model interactively.
+# The package docs and the README describe its use.
 # =============================================================================
 
 using Logging: with_logger, NullLogger

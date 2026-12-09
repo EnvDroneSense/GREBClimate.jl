@@ -1,8 +1,7 @@
-# The model calendar: a 365-day year without leap years, stepped in 12-hour
-# steps. Everything that turns a step number into a day, a month or a position
-# in the year is here.
+# The model calendar: 365 days per year, no leap years, 12-hour steps.
+# All conversions from a step number to a day, month or year position are here.
 
-const days_per_year = 365                       # no leap years
+const days_per_year = 365     # no leap years
 const steps_per_day = Int(round(24 * 3600 / Δt))
 """
     nstep_yr
@@ -25,9 +24,9 @@ const months_per_year = length(days_in_month)
 """
     step_of_year(it) -> Int
 
-Position of step `it` in the year, 1 to [`nstep_yr`](@ref). Steps are counted
-from 1 at the first half of 1 January. It is also the index of the climatology
-slice the model reads at that step.
+Position of step `it` in the year, from 1 to [`nstep_yr`](@ref). Steps are counted
+from 1 at the first half of 1 January. The model uses this position as the index of the 
+climatology slice for that step.
 
 ```jldoctest
 julia> step_of_year(1), step_of_year(730), step_of_year(731)
@@ -84,9 +83,9 @@ steps_in_month(month::Integer) = days_in_month[month] * steps_per_day
 "Step of the year of the first step of day `day` of `month`: `first_step_of(10, 1)` is 547."
 function first_step_of(month::Integer, day::Integer)
     1 <= month <= months_per_year ||
-        throw(ArgumentError("month must be 1 to $months_per_year, got $month"))
+        throw(ArgumentError("month: got $month, expected 1 to $months_per_year"))
     1 <= day <= days_in_month[month] ||
-        throw(ArgumentError("month $month has days 1 to $(days_in_month[month]), got $day"))
+        throw(ArgumentError("day: got $day, expected 1 to $(days_in_month[month]) in month $month"))
     days_before = month == 1 ? 0 : last_day_of_month[month-1]
     return (days_before + day - 1) * steps_per_day + 1
 end
@@ -115,9 +114,9 @@ The part of a run a step belongs to: `spinup`, `control` or `scenario`.
 """
     ModelTime(phase, start_year, step)
 
-Where a run is: the [`Phase`](@ref), the calendar year the phase started in,
-and the step counted from 1 at the start of the phase. Everything else is
-derived from these three.
+Where a run is. It has three parts: the [`Phase`](@ref), the calendar year 
+the phase started in, and the step, counted from 1 at the start of the phase. 
+The model derives everything else from these three.
 
 ```jldoctest
 julia> t = ModelTime(GREBClimate.scenario, 1950, 731);

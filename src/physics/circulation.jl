@@ -1,12 +1,11 @@
 # ── Ghost-cell helpers ───────────────────────────────────────────────
-# Ghosted buffer layout and why it exists: see `nghost` in `core/constants.jl`.
 
 "Refresh the wrap-around ghost rows of a `(xghost, ydim)` buffer."
 @inline function refresh_ghosts!(P::AbstractMatrix{Float32})
     @inbounds for k in axes(P, 2), h in 1:nghost
 
-        P[h, k] = P[xdim+h, k]              # west ghosts <- east edge
-        P[xdim+nghost+h, k] = P[nghost+h, k]    # east ghosts <- west edge
+        P[h, k] = P[xdim+h, k]                # west ghosts <- east edge
+        P[xdim+nghost+h, k] = P[nghost+h, k]  # east ghosts <- west edge
     end
     return nothing
 end
@@ -404,9 +403,8 @@ function circulation!(dX_out, X_in, h_scl, fields::ClimateFields, ws::ModelWorks
         return nothing
     end
 
-    # `wz` is static for the whole run, so its ghosted copy is built once per
-    # call and reused across all `ntime` sub-steps. Selecting it also rejects
-    # a `h_scl` that is neither scale height.
+    # `wz` is static for the whole run. Its ghosted copy is built once per call and reused for 
+    # all `ntime` sub-steps. Selecting it also rejects a `h_scl` that is neither scale height.
     wzp = ws.wz_ghost
     to_ghosted!(wzp, _wz_for(h_scl, fields))
 

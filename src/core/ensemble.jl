@@ -19,25 +19,18 @@ end
 
 | Keyword | Meaning |
 |:--------|:--------|
-| `fields` | The loaded [`ClimateFields`](@ref). It is not changed: the members run on `ntasks` copies of it, each reused by one member after another |
+| `fields` | The loaded [`ClimateFields`](@ref). It is not changed: the members run on `ntasks` copies of it |
 | `jld2_dir` | The dataset directory, as for `greb_model!` |
-| `ntasks` | Members running at the same time; not more than there are members. Each needs a copy of `fields`, about 370 MB |
-| `logger` | Where the members' progress lines go. The default discards them; pass `Base.current_logger()` to see them |
-| `kwargs` | Passed on to every `greb_model!` call, for example `allow_uninitialized`. An `observer` would be shared by all members and called from several tasks at once |
+| `ntasks` | Members running at the same time. Each needs a copy of `fields`, about 370 MB |
+| `logger` | Where the members' progress lines go. The default discards them |
+| `kwargs` | Passed on to every `greb_model!` call. An `observer` is shared by all members |
 
-Start Julia with several threads (`-t 8,0`) for the members to run in
-parallel. The gain depends on the machine. Keep in mind:
-
-- A member whose physics differs from the stored flux corrections needs its
-  own [`SpinUp`](@ref): the stored ones fit the configuration they were
-  computed for.
-- A member that diverges without going non-finite is not flagged; check the
-  range in `reduce`.
-- If a member throws, the other members finish and the error is rethrown.
+Experimental: the keywords can change in a minor release. See the Ensembles
+page for threads, memory and the cautions (own spin-up, divergence, errors).
 """
 function run_ensemble(reduce, run::RunSpec, configs; fields::ClimateFields, jld2_dir::AbstractString="",
         ntasks::Integer=Threads.nthreads(), logger=NullLogger(), kwargs...)
-    ntasks >= 1 || throw(ArgumentError("ntasks must be at least 1, got $ntasks"))
+    ntasks >= 1 || throw(ArgumentError("ntasks: got $ntasks, expected >= 1"))
     members = collect(configs)
     isempty(members) && return []
     ntasks = min(ntasks, length(members))

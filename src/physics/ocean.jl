@@ -1,11 +1,11 @@
 """
     seaice!(fields::ClimateFields, Ts0, slice, p::Processes)
 
-Update the surface heat capacity `fields.cap_surf` at ocean cells from the
-sea-ice fraction of `Ts0`: the open-water value (`cap_ocean` times the
-mixed-layer depth) blends towards the land value as ice forms. Glacier cells
-get the land value. No-op with `p.ocean = :none`; with `p.ice_albedo = false`
-ocean cells keep the open-water value.
+Updates `fields.cap_surf` at ocean cells from the sea-ice fraction of `Ts0`. 
+Open water uses `cap_ocean` times the mixed-layer depth. Ice moves the value toward 
+the land value. Glaciers always use the land value.
+
+Does nothing with `p.ocean = :none`. With `p.ice_albedo = false`, ocean cells keep the open-water value.
 """
 function seaice!(fields::ClimateFields, Ts0, slice::Int, p::Processes)
     mld = clim_slice(fields.mld_clim, slice)
@@ -51,11 +51,14 @@ end
 """
     deep_ocean!(ws::ModelWorkspace, Ts, To, fields::ClimateFields, slice, p::Processes)
 
-Compute the exchange between the mixed layer and the deep ocean as the
-tendencies `dT_ocean` (surface) and `dTo` (deep ocean). Entrainment and
-detrainment, from the change in mixed-layer depth, act at ocean cells at or
-above the sea-ice threshold `To_ice2`; turbulent mixing acts at every ocean
-cell. Returns zeros unless `p.ocean` is `:full`.
+Computes the exchange between the mixed layer and the deep ocean. It returns the 
+tendencies `dT_ocean` (surface) and `dTo` (deep ocean).
+
+- Entrainment and detrainment act at ocean cells at or above `To_ice2`.
+    They depend on the change in mixed-layer depth.
+- Turbulent mixing acts at every ocean cell.
+
+Returns zeros unless `p.ocean` is `:full`.
 """
 function deep_ocean!(ws::ModelWorkspace, Ts, To, fields::ClimateFields, slice::Int, p::Processes)
     # Pre-allocated buffers; the loop below writes every cell

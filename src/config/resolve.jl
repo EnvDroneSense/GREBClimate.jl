@@ -1,5 +1,5 @@
-# A Config with what its names refer to: the rain coefficients of its
-# hydrology scheme and the CO2 and solar tables its scenario reads.
+# A Config records what its names refer to: the rain coefficients of its
+# hydrology scheme, and the CO2 and solar tables its scenario reads.
 
 """
     ResolvedHydrology
@@ -31,11 +31,14 @@ const _RAIN_COEFFICIENTS = Dict(
 """
     ResolvedConfig
 
-A [`Config`](@ref) with the data its names refer to: `config`, `hydrology`
-(a [`ResolvedHydrology`](@ref)), `co2_table` (year => ppm, empty unless the
-scenario's CO2 comes from a [`CO2Table`](@ref) or [`CO2File`](@ref)) and
-`solar_table` (the [`SolarTable`](@ref) insolation, or `nothing`). Build it
-with [`resolve`](@ref); [`greb_model!`](@ref) does so itself.
+A [`Config`](@ref) with the data its names refer to. It has four fields:
+
+- `config`: the `Config` itself.
+- `hydrology`: a [`ResolvedHydrology`](@ref).
+- `co2_table`: year => ppm. Empty unless the scenario's CO2 comes from a [`CO2Table`](@ref) or [`CO2File`](@ref).
+- `solar_table`: the [`SolarTable`](@ref) insolation, or `nothing`.
+
+Build it with [`resolve`](@ref). [`greb_model!`](@ref) builds it for you.
 """
 struct ResolvedConfig
     config::Config
@@ -48,9 +51,9 @@ end
     resolve(config::Config; jld2_dir="") -> ResolvedConfig
     resolve(hydrology::Hydrology) -> ResolvedHydrology
 
-Replace the names in `config` with what they refer to: the rain coefficients
-of its hydrology scheme, and the CO2 or solar table its scenario reads from
-the dataset in `jld2_dir` (or from the user's CO2 file).
+Replace the names in `config` with the data they refer to. The hydrology name 
+becomes its rain coefficients. The CO2 and solar names become tables, read from 
+the JLD2 file or from the user's CO2 file.
 
 ```jldoctest
 julia> resolve(mscm_hydrology()).c_q

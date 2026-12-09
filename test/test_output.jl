@@ -76,6 +76,12 @@ end
     @test GREBClimate._year_label(scenario_time(1950, N + 1)) == "1951"
 end
 
+@testset "diagnostics! stops a diverged run unless the state is not strict" begin
+    nan_surf = SurfaceState(field(NaN), field(270), field(285), field(0.005))
+    @test_throws "[R2] run diverged in 1970" diagnostics!(control_time(N), nan_surf, ModelState())
+    @test_logs (:info, r"1970: Ts global mean NaN") diagnostics!(control_time(N), nan_surf, ModelState(strict=false))
+end
+
 @testset "output! pushes a monthly-mean MonthlyRecord at month boundaries" begin
     ws = ModelWorkspace()
     acc = MonthlyAccumulator()

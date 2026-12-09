@@ -1,17 +1,23 @@
 # Which physics runs (Processes), the hydrology scheme (Hydrology) and the flux
 # corrections (Corrections): three of the parts of a `Config`.
 
+# A message with a code: docs/src/troubleshooting.md has one entry per code
+_msg(code, text) = "[$code] $text"
+
+# ":a, :b or :c", the form of every list of valid values in a message
+_list(values) = join((":$v" for v in values), ", ", " or ")
+
 function _check_option(field, value, allowed)
-    value in allowed || throw(ArgumentError("$field = :$value is not one of $(join((":$a" for a in allowed), ", "))"))
+    value in allowed || throw(ArgumentError("$field: got :$value, expected $(_list(allowed))"))
     return value
 end
 
 """
     Processes(; kwargs...)
 
-Which physical processes run. Every option says what the model does instead
-when a process is off. The default is everything on, with the observed
-climatologies.
+Which physical processes run. Each option states what the model does 
+instead when that process is off. The default turns every process on 
+and uses the observed climatologies.
 
 | Keyword | Values (default first) | Meaning of the other values |
 |:--------|:-----------------------|:----------------------------|
@@ -24,7 +30,7 @@ climatologies.
 | `co2` | `true`, `false` | CO2 0 ppm in the control and the scenario |
 | `ice_albedo` | `true`, `false` | No ice-albedo feedback |
 | `transport` | `true`, `false` | No atmospheric heat and moisture transport |
-| `heat_diffusion`, `heat_advection`, `vapor_diffusion`, `vapor_advection`, `moisture_convergence` | `true`, `false` | The single transport term switched off |
+| `heat_diffusion`, `heat_advection`, `vapor_diffusion`, `vapor_advection`, `moisture_convergence` | `true`, `false` | That transport term switched off |
 """
 struct Processes
     atmosphere::Bool
@@ -67,7 +73,7 @@ et al. (2019); [`mscm_hydrology`](@ref) gives the original GREB scheme.
 |:--------|:-------|
 | `rain` | `:fitted` (Stassen et al. 2019), `:original` (proportional to humidity), `:rh` (+ relative humidity, with a minimum rain rate), `:omega` (+ vertical velocity), `:rh_omega` |
 | `rain_fit` | `:era`, `:ncep`: which reanalysis the `:fitted` coefficients were fitted to; only for `rain = :fitted` |
-| `evaporation` | `:original` (climatological wind plus a fixed gust term), `:skin` (skin temperature, wind-speed climatology, land/ocean exchange coefficients), `:original_gust` (`:original` with larger gust terms and land/ocean coefficients), `:skin_gust` (wind-speed climatology with its own gust terms and land/ocean coefficients; no skin temperature) |
+| `evaporation` | `:original` (climatological wind + fixed gust term), `:skin` (skin temperature, wind-speed climatology, land/ocean exchange coefficients), `:original_gust` (`:original` with larger gust terms + land/ocean coefficients), `:skin_gust` (wind-speed climatology with its own gust terms + land/ocean coefficients; no skin temperature) |
 """
 struct Hydrology
     rain::Symbol
@@ -93,17 +99,19 @@ Reproducing MSCM also needs `Processes(moisture_convergence = false)`.
 mscm_hydrology() = Hydrology(rain=:original, evaporation=:original)
 
 """
-    Corrections
+Corrections
 
-How the flux corrections that hold the control climate at the observed one
-are obtained: [`SpinUp`](@ref)`(years)` computes them, [`Stored`](@ref)`()`
-reads the dataset's file, and [`NoCorrections`](@ref)`()` runs without any.
+Flux corrections hold the control climate at the observed climate. Three options set 
+how they are obtained:
 
-The corrections belong to the configuration they were computed for. The
-default hydrology (fitted rain, moisture convergence) is only stable on
-corrections from a spin-up of the same configuration: on other corrections, or
-none, humidity can build up without limit where the air rises and the run
-diverges within years.
+- [`SpinUp`](@ref)`(years)` computes them with a spin-up run.
+- [`Stored`](@ref)`()` reads them from the dataset file.
+- [`NoCorrections`](@ref)`()` runs without corrections.
+
+The corrections belong to the configuration that computed them. The default hydrology 
+(fitted rain, moisture convergence) needs corrections from a spin-up of the same 
+configuration. With other corrections, or none, humidity can grow without limit where the 
+air rises. The run then diverges within years.
 """
 abstract type Corrections end
 
@@ -117,7 +125,7 @@ already holds.
 struct SpinUp <: Corrections
     years::Int
     function SpinUp(years::Integer)
-        years >= 0 || throw(ArgumentError("SpinUp years must be >= 0, got $years"))
+        years >= 0 || throw(ArgumentError("SpinUp years: got $years, expected >= 0"))
         return new(years)
     end
 end

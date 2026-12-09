@@ -1,37 +1,41 @@
-# What the `Processes` options and the correction mode replace in `fields`: one
-# row per override, `(applies, field, set!)`, grouped by field and applied in
-# order. `init_model!` applies the rows that apply to a run and `_mutated_fields`
-# names their fields, so the two cannot disagree
+# Overrides that the `Processes` options and the correction mode apply to `fields`.
+# Each row is `(applies, field, set!)`. Rows are grouped by field and applied in order.
+# `init_model!` applies the rows that apply, and `_mutated_fields` names their fields, 
+# so the two stay in step.
 const _OVERRIDES = (
-    (c -> c.processes.topography === :flat, :z_topo, a -> (@. a = min(a, 1.0f0))),   # constant topography
+    (c -> c.processes.topography === :flat, :z_topo, a -> (@. a = min(a, 1.0f0))),      # constant topography
     (c -> c.processes.clouds === :none, :cloud_clim, a -> fill!(a, 0.0f0)),
-    (c -> c.processes.clouds === :uniform, :cloud_clim, a -> fill!(a, 0.7f0)),       # 2xCO2 deconstruction
+    (c -> c.processes.clouds === :uniform, :cloud_clim, a -> fill!(a, 0.7f0)),          # 2xCO2 deconstruction
     (c -> c.corrections isa NoCorrections, :Ts_flux_correction, a -> fill!(a, 0.0f0)),
     (c -> c.corrections isa NoCorrections, :q_flux_correction, a -> fill!(a, 0.0f0)),
     (c -> c.corrections isa NoCorrections, :To_flux_correction, a -> fill!(a, 0.0f0)),
     (c -> c.processes.hydrology === :none, :q_clim, a -> fill!(a, 0.0f0)),
-    (c -> c.processes.humidity === :uniform, :q_clim, a -> fill!(a, 0.0052f0)),      # constant water vapor
-    (c -> c.processes.ocean === :mixed_layer, :mld_clim, a -> fill!(a, d_ocean))    # no deep ocean
+    (c -> c.processes.humidity === :uniform, :q_clim, a -> fill!(a, 0.0052f0)),         # constant water vapor
+    (c -> c.processes.ocean === :mixed_layer, :mld_clim, a -> fill!(a, d_ocean))        # no deep ocean
 )
 
 """
     init_model!(fields::ClimateFields, r::ResolvedConfig)
 
-One-time per-run setup. It resets the CO2 mask to full CO2, applies the climatologies the
-[`Processes`](@ref) options replace (flat topography, cloud cover, humidity,
-mixed layer) and zeroes the flux corrections for `NoCorrections()`, derives
-the fields that follow from them ([`derive_fields!`](@ref)), then computes the
-control-run initial state. Returns `(surf, CO2_ctrl)`: `surf` is the
-[`SurfaceState`](@ref) at the last step of the climatology (the air starts at the
-surface temperature), `CO2_ctrl` the control CO2.
+One-time setup for each run:
+
+1. Reset the CO2 mask to full CO2.
+2. Apply the climatologies that the [`Processes`](@ref) options replace: 
+    flat topography, cloud cover, humidity and the mixed layer.
+3. Zero the flux corrections for `NoCorrections()`.
+4. Derive the dependent fields with [`derive_fields!`](@ref).
+5. Compute the control-run initial state.
+
+Returns `(surf, CO2_ctrl)`. `surf` is the [`SurfaceState`](@ref) at the last step of 
+the climatology, with the air at the surface temperature. `CO2_ctrl` is the control CO2.
 """
 function init_model!(fields::ClimateFields, r::ResolvedConfig)
     c = r.config
     p = c.processes
 
-    # The spin-up and the control run on the full CO2 everywhere; a regional
-    # mask is set at the start of the scenario. The reset also clears what an
-    # earlier regional run left in a reused `fields`
+    # The spin-up and the control run on the full CO2 everywhere. 
+    # A regional mask is set at the start of the scenario. 
+    # Reset clears what an earlier regional run left in a reused `fields`
     fields.co2_part .= 1.0f0
 
     for (applies, field, set!) in _OVERRIDES
@@ -41,7 +45,7 @@ function init_model!(fields::ClimateFields, r::ResolvedConfig)
     derive_fields!(fields, p)
 
     # Initial conditions from the last time step of the climatology
-    Ts = fields.Ts_clim[:, :, nstep_yr]   # a slice is already a copy
+    Ts = fields.Ts_clim[:, :, nstep_yr] 
     surf = SurfaceState(Ts, copy(Ts), fields.To_clim[:, :, nstep_yr], fields.q_clim[:, :, nstep_yr])
 
     CO2_ctrl = p.co2 ? c.scenario.control_co2 : 0.0f0
@@ -59,11 +63,11 @@ depth of 0 or less at an ocean cell of a run with an ocean. Run after `derive_fi
 function _check_run_fields(fields::ClimateFields, p::Processes)
     wmax = max(maximum(fields.wz_air), maximum(fields.wz_vapor))
     wmax > 1.001f0 &&
-        error("z_topo gives a pressure weight of $wmax (above 1.001): the topography must be a height with ocean cells at 0 m or just below, not ocean depth. Pass allow_uninitialized=true to skip this check.")
+        throw(ArgumentError(_msg("R4", "z_topo looks like ocean depth, not height (pressure weight $wmax > 1.001). Ocean cells must be 0 m or just below")))
     if p.ocean !== :none
         for k in 1:nstep_yr, j in 1:ydim, i in 1:xdim
             is_land(fields.z_topo[i, j]) || fields.mld_clim[i, j, k] > 0.0f0 ||
-                error("mixed-layer depth $(fields.mld_clim[i, j, k]) m at ocean cell ($i, $j), step $k: it must be above 0. Pass allow_uninitialized=true to skip this check.")
+                throw(ArgumentError(_msg("R4", "mixed-layer depth: got $(fields.mld_clim[i, j, k]) m at ocean cell ($i, $j), step $k, expected > 0")))
         end
     end
     return nothing
@@ -74,7 +78,7 @@ _add_boundary_anomaly!(::SurfaceForcing, fields::ClimateFields) = fields
 function _add_boundary_anomaly!(b::BoundaryAnomaly, fields::ClimateFields)
     anomaly = fields.boundary_anomaly
     (anomaly === nothing || fields.boundary_anomaly_source[2] !== b.source) &&
-        error("the boundary anomaly :$(b.source) is not loaded: call load_boundary_anomaly! first")
+        throw(ArgumentError("the boundary anomaly :$(b.source) is not loaded: call load_boundary_anomaly! first"))
     if b.source === :cmip5_rcp85
         @info "Applying CMIP5 RCP8.5 climate change forcing"
     else
@@ -200,7 +204,13 @@ unless `fields` already holds them from that file; without one, the ones in `fie
 are used (`load_climatology` loads them).
 """
 function _use_stored_corrections!(fields::ClimateFields, jld2_dir::AbstractString, in_place::Bool)
-    isempty(jld2_dir) && return nothing
+    if isempty(jld2_dir)
+        # Loaded fields without corrections (`corrections = false`) would run on zeros
+        fields.loaded && isempty(fields.flux_source) &&
+            all(iszero, fields.Ts_flux_correction) && all(iszero, fields.q_flux_correction) &&
+            throw(ArgumentError("Stored corrections: fields hold none. Pass jld2_dir, or load fields with corrections = true"))
+        return nothing
+    end
     if !in_place
         @info "Loading the stored flux corrections"
         load_flux_corrections!(fields, String(jld2_dir))
@@ -322,16 +332,8 @@ function greb_model!(run::RunSpec, r::ResolvedConfig;
         jld2_dir::AbstractString="", fields::ClimateFields=ClimateFields(),
         allow_uninitialized::Bool=false, observer=nothing)
     if !fields.loaded && !allow_uninitialized
-        throw(ArgumentError("""
-              greb_model! was given an uninitialized ClimateFields (all-zero climatology).
-
-              Load the data and pass it through:
-                  fields = load_climatology(jld2_dir; dataset=:ncep)
-                  greb_model!(run, config; jld2_dir=jld2_dir, fields=fields)
-
-              If a data-free run is intended (precompilation, config/scenario-plumbing
-              tests), opt in explicitly with `allow_uninitialized=true`.
-              """))
+        throw(ArgumentError(_msg("R1", "greb_model! got uninitialized ClimateFields (all zero). " *
+            "Pass fields = load_climatology(jld2_dir), or allow_uninitialized=true for a data-free run")))
     end
     config = r.config
     s = config.scenario
@@ -341,7 +343,7 @@ function greb_model!(run::RunSpec, r::ResolvedConfig;
     if s.co2 isa Union{CO2Table,CO2File} && config.processes.co2 && run.scnr > 0
         missing_years = [y for y in s.start_year:(s.start_year+run.scnr-1) if !haskey(r.co2_table, y)]
         isempty(missing_years) ||
-            throw(ArgumentError("No CO2 data for year $(first(missing_years)) in the scenario's CO2 table (loaded $(length(r.co2_table)) years)"))
+            throw(_co2_year_error(first(missing_years), r.co2_table))
     end
     # The run overwrites these in place; restore them so a reused `fields`
     # does not carry one run's changes into the next. Stored corrections that
@@ -353,7 +355,7 @@ function greb_model!(run::RunSpec, r::ResolvedConfig;
     saved = [name => copy(getfield(fields, name)) for name in _mutated_fields(config)
              if !(flux_in_place && name in (:Ts_flux_correction, :q_flux_correction, :To_flux_correction))]
     try
-        state = ModelState()
+        state = ModelState(strict=!allow_uninitialized)
 
         # ── 1. Initialisation ───────────────────────────────────
         # The anomaly files are read once per `fields`, directory and source
@@ -392,6 +394,8 @@ function greb_model!(run::RunSpec, r::ResolvedConfig;
         scnr_output, scnr_time = _scenario_run!(r, fields, surf_ini, CO2_ctrl, run.scnr, ctrl_output, state, ws, acc;
             ws_a=ws_a, ws_q=ws_q, observer=observer)
 
+        s.output === :anomaly && isempty(ctrl_output) && !isempty(scnr_output) &&
+            @warn "ctrl = 0: no control run, so the output is absolute"
         # Post-processing: anomalies against the control's final year
         scnr_anomaly = s.output === :anomaly && !isempty(ctrl_output) && !isempty(scnr_output)
         if scnr_anomaly

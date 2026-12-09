@@ -12,7 +12,7 @@
     shallow.mld_clim[7, 9, 100] = 0.0f0
     @test_throws "mixed-layer depth" greb_model!(RunSpec(ctrl=0, scnr=0), cfg; fields=shallow)
     # A ClimateFields that no loader filled is a user error
-    @test_throws ArgumentError greb_model!(RunSpec(ctrl=0, scnr=0), cfg; fields=ClimateFields())
+    @test_throws "[R1]" greb_model!(RunSpec(ctrl=0, scnr=0), cfg; fields=ClimateFields())
     # The opt-in skips both checks
     @test greb_model!(RunSpec(ctrl=0, scnr=0), cfg; fields=bathymetry, allow_uninitialized=true) !== nothing
     # A land cell with no mixed layer is fine
@@ -112,7 +112,7 @@ end
         @test_throws ArgumentError greb_model!(RunSpec(ctrl=0, scnr=1),
             preset(:custom_co2); jld2_dir="", allow_uninitialized=true)
         # A table that lacks a scenario year stops the run at once, before the spin-up and control run
-        @test_throws "No CO2 data for year 1951" greb_model!(RunSpec(ctrl=1, scnr=2),
+        @test_throws "[R3] CO2 table: no value for year 1951" greb_model!(RunSpec(ctrl=1, scnr=2),
             cfg; jld2_dir="", allow_uninitialized=true)
         @test_throws ArgumentError greb_model!(RunSpec(ctrl=1, scnr=2),
             cfg; jld2_dir="", allow_uninitialized=true)
@@ -170,8 +170,8 @@ end
         fields = ClimateFields()
         load_boundary_anomaly!(fields, dir, :cmip5_rcp85)
         # An error, not a silent mix-up
-        @test_throws ErrorException GREBClimate._add_boundary_anomaly!(BoundaryAnomaly(:elnino), fields)
-        @test_throws ErrorException GREBClimate._add_boundary_anomaly!(BoundaryAnomaly(:elnino), ClimateFields())
+        @test_throws ArgumentError GREBClimate._add_boundary_anomaly!(BoundaryAnomaly(:elnino), fields)
+        @test_throws ArgumentError GREBClimate._add_boundary_anomaly!(BoundaryAnomaly(:elnino), ClimateFields())
     end
 end
 
@@ -295,6 +295,11 @@ end
         @test_throws ArgumentError run_synthetic(RunSpec(ctrl=1, scnr=0),
             preset(:full_model; corrections=Stored()); jld2_dir=empty_dir)
     end
+    # Loaded fields that hold no corrections would run on zeros
+    loaded = synthetic_fields()
+    loaded.loaded = true
+    @test_throws "Stored corrections" run_synthetic(RunSpec(ctrl=1, scnr=0),
+        preset(:full_model; corrections=Stored()); jld2_dir="", fields=loaded)
 end
 
 @testset "greb_model! reloads Stored corrections only when fields does not hold them from the file" begin

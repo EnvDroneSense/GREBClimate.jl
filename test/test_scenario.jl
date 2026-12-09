@@ -63,7 +63,7 @@ end
     @test forcing(scenario_time(2000, 1), r).sw_solar_forcing ≈ (1365 + 2sin(2π * 2000 / 22)) / 1365
     r = resolved(Config(scenario=Scenario(co2=SeasonalCO2(1000, 300, :boreal_summer))))
     @test forcing(scenario_time(1950, 1), r).CO2 == 300 && forcing(scenario_time(1950, 300), r).CO2 == 1000
-    @test_throws ErrorException forcing(scenario_time(1951, 1), resolved(preset(:rcp45)))    # year not in the table
+    @test_throws "[R3]" forcing(scenario_time(1951, 1), resolved(preset(:rcp45)))    # year not in the table
 end
 
 @testset "scenario parts refuse values that give a NaN or Inf run" begin

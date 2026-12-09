@@ -53,19 +53,32 @@ function dataset_field_files()
 end
 
 """
+Throw an `ArgumentError` that counts the NaN or Inf values of `data` and names the
+first one. NaN is allowed at the cells of `nan_ok`.
+"""
+function _check_finite_table(data, source::AbstractString; nan_ok=nothing)
+    nbad = 0
+    first_bad = nothing
+    for i in CartesianIndices(data)
+        v = data[i]
+        isfinite(v) && continue
+        isnan(v) && nan_ok !== nothing && nan_ok[i[1], i[2]] && continue
+        nbad += 1
+        first_bad === nothing && (first_bad = Tuple(i))
+    end
+    nbad == 0 || throw(ArgumentError("$source holds $nbad NaN or Inf values, the first at $first_bad"))
+    return nothing
+end
+
+"""
 Copy the table `data` read from `source` into `dest`. Broadcasting would fill
 `dest` from a smaller table without an error, so the size must match. NaN is
 an error, except at the cells of `nan_ok` (land cells of an ocean-only field).
 """
 function _fill_checked!(dest::AbstractArray, data, source::AbstractString; nan_ok=nothing)
     size(data) == size(dest) ||
-        throw(ArgumentError("$source holds a $(size(data)) table, expected $(size(dest))"))
-    for i in CartesianIndices(data)
-        v = data[i]
-        isfinite(v) && continue
-        isnan(v) && nan_ok !== nothing && nan_ok[i[1], i[2]] && continue
-        throw(ArgumentError("$source holds NaN or Inf values"))
-    end
+        throw(ArgumentError("$source: got a $(size(data)) table, expected $(size(dest))"))
+    _check_finite_table(data, source; nan_ok)
     dest .= data
     return dest
 end
@@ -91,9 +104,8 @@ optional pack names the pack.
 """
 function _missing_file_message(filepath::AbstractString)
     pack = _pack_of_file(basename(filepath))
-    hint = pack === nothing ? "" :
-           ". Add it with download_greb_pack(:$pack) (optional pack)"
-    return "dataset file not found: $filepath$hint"
+    pack === nothing && return _msg("D1", "dataset file not found: $filepath")
+    return _msg("D3", "dataset file not found: $filepath. Add pack :$pack with download_greb_pack(:$pack)")
 end
 
 """
@@ -103,8 +115,7 @@ Throw unless the open dataset file `file` has the version these loaders read
 function _check_version(file, filepath::AbstractString)
     version = haskey(file, "dataset_version") ? Int(file["dataset_version"]) : 1
     version == DATASET_VERSION ||
-        throw(ArgumentError("$filepath is from dataset version $version; GREBClimate reads $DATASET_VERSION. " *
-                            "Download the current dataset with greb_data_dir()"))
+        throw(ArgumentError(_msg("D2", "$filepath is dataset version $version, GREBClimate reads $DATASET_VERSION")))
     return nothing
 end
 
@@ -173,13 +184,17 @@ function load_solar_forcing(jld2_dir::AbstractString, forcing_type::Symbol, inde
     else
         values = Int.(result.coords[1])
         pos = findfirst(==(index), values)
-        pos === nothing && throw(ArgumentError("$forcing_type index $index is not in the table; available: $(values)"))
+        if pos === nothing
+            steps = unique(diff(values))
+            valid = length(steps) == 1 ? "$(first(values)) to $(last(values)) in steps of $(only(steps))" : join(values, ", ")
+            throw(ArgumentError("$forcing_type index: got $index, expected $valid"))
+        end
         table = result.data[pos, :, :]
     end
     # A (1, N) table would fill every latitude row of `fields.sw_solar` without an error
     size(table) == (ydim, nstep_yr) ||
-        throw(ArgumentError("$path holds a $(size(table)) table, expected $((ydim, nstep_yr))"))
-    all(isfinite, table) || throw(ArgumentError("$path holds NaN or Inf values"))
+        throw(ArgumentError("$path: got a $(size(table)) table, expected $((ydim, nstep_yr))"))
+    _check_finite_table(table, path)
     return table
 end
 
@@ -219,7 +234,7 @@ function _scenario_entry(jld2_dir::AbstractString, scenario::Symbol, entry::Abst
     filepath = joinpath(jld2_dir, "scenario", "ipcc_scenarios.jld2")
     values = _open_dataset_file(file -> file[entry], filepath)
     haskey(values, string(scenario)) ||
-        throw(ArgumentError("no CO2 scenario table for :$scenario in $filepath. Available: $(sort(collect(keys(values))))"))
+        throw(ArgumentError("CO2 scenario: got :$scenario, expected $(_list(sort(collect(keys(values))))) (in $filepath)"))
     return values[string(scenario)]
 end
 
@@ -268,7 +283,7 @@ function load_flux_corrections!(fields::ClimateFields, jld2_dir::AbstractString)
     filepath = _flux_file(jld2_dir)
     _open_dataset_file(filepath) do file
         for (field, key) in pairs(_FLUX_CORRECTION_KEYS)
-            haskey(file, key) || throw(ArgumentError("$key not found in $filepath"))
+            haskey(file, key) || throw(ArgumentError(_msg("D2", "$key missing in $filepath: the file is incomplete")))
             land = field === :To_flux_correction ? is_land.(fields.z_topo) : nothing
             _fill_checked!(getfield(fields, field), file[key], "$key in $filepath"; nan_ok=land)
             @info "Loaded $key"
@@ -281,20 +296,25 @@ end
 """
     load_boundary_anomaly!(fields::ClimateFields, jld2_dir::AbstractString, source::Symbol)
 
-Load the anomalies of a [`BoundaryAnomaly`](@ref) scenario into
-`fields.boundary_anomaly` (a [`BoundaryAnomalyFields`](@ref)). `source` is
-`:cmip5_rcp85` (the CMIP5 RCP8.5 ensemble mean), or `:elnino` or `:lanina` (the
-ERA-Interim composite mean). A missing file is an `ArgumentError`, not a
-default of zero; the files are in the optional dataset packs `:cmip5` and
-`:enso` (see [`download_greb_pack`](@ref)).
+Loads the anomalies of a [`BoundaryAnomaly`](@ref) scenario into `fields.boundary_anomaly`, 
+a [`BoundaryAnomalyFields`](@ref).
 
-The five arrays are allocated at the first load, so `fields` carries none
-until a `BoundaryAnomaly` scenario runs. `fields` holds one source at a time
-and remembers its directory: [`greb_model!`](@ref) does not read the files
-again for a later run on the same `fields`, directory and source.
+`source` is:
+
+- `:cmip5_rcp85`: the CMIP5 RCP8.5 ensemble mean.
+- `:elnino` or `:lanina`: the ERA-Interim composite mean.
+
+A missing file raises an `ArgumentError`. The function does not use zero as a default. 
+The files belong to the optional packs `:cmip5` and `:enso`. See [`download_greb_pack`](@ref).
+
+The first load allocates the five arrays. Until a `BoundaryAnomaly` scenario runs, `fields` 
+holds none. `fields` keeps one source at a time, and it remembers that source's directory. 
+For a later run with the same `fields`, directory and source, [`greb_model!`](@ref) does 
+not read the files again.
 """
 function load_boundary_anomaly!(fields::ClimateFields, jld2_dir::AbstractString, source::Symbol)
     files = _boundary_anomaly_files(source)
+    _need_dir("BoundaryAnomaly(:$source)", jld2_dir)
     fields.boundary_anomaly_source = ("", :none)
     anomaly = something(fields.boundary_anomaly, map(_ -> zeros(Float32, xdim, ydim, nstep_yr), files))
     for (name, file) in pairs(files)
@@ -309,22 +329,26 @@ end
 """
     load_climatology(jld2_dir::AbstractString; dataset::Symbol=:ncep, corrections::Bool=true)
 
-Load all GREB input data from the JLD2 files and return a new
-[`ClimateFields`](@ref). `dataset` (`:ncep`/`:era`) selects which
-climatology *files* to read, and any other value is an `ArgumentError`; this
-is independent of `Hydrology.rain_fit`, which only selects the
-rain-regression *coefficients* (see [`Hydrology`](@ref)).
+Loads all GREB input data from the JLD2 files. It returns a new [`ClimateFields`](@ref).
 
-Every file must be there: a missing one is an `ArgumentError`, and the files of
-`dataset = :era` are in the optional pack `:era` (see [`download_greb_pack`](@ref)).
-A file of another dataset format version is an `ArgumentError` too. `corrections = false`
-leaves out the stored flux corrections (`climatology/flux_corrections.jld2`),
-for a dataset that has none: the three correction arrays stay zero, and a run
-computes its own with [`SpinUp`](@ref) or runs without, with
-[`NoCorrections`](@ref).
+- `dataset` selects the climatology files to read. Use `:ncep` or `:era`. Any other value 
+raises an `ArgumentError`.
+- `dataset` does not change `Hydrology.rain_fit`. That setting selects only the rain-regression 
+coefficients. See [`Hydrology`](@ref).
+
+These cases raise an `ArgumentError`:
+
+- A missing file. The files for `dataset = :era` belong to the optional pack `:era`. 
+See [`download_greb_pack`](@ref).
+- A file with another dataset format version.
+
+With `corrections = false`, the function skips the stored flux corrections in 
+`climatology/flux_corrections.jld2`. Use this for a dataset that has none. The three correction 
+arrays stay zero. A run then needs its own corrections. Use [`SpinUp`](@ref) to compute them, 
+or [`NoCorrections`](@ref) to run without them.
 """
 function load_climatology(jld2_dir::AbstractString; dataset::Symbol=:ncep, corrections::Bool=true)
-    isdir(jld2_dir) || throw(ArgumentError("JLD2 directory not found: $jld2_dir"))
+    isdir(jld2_dir) || throw(ArgumentError(_msg("D1", "dataset directory not found: $jld2_dir")))
 
     fields = ClimateFields()
 

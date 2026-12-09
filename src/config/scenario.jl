@@ -14,12 +14,12 @@ abstract type CO2Path end
 # non-finite value gives a NaN run without an error
 function _check_ppm(name, ppm)
     (isfinite(ppm) && ppm >= 0) ||
-        throw(ArgumentError("$name must be a finite CO2 concentration >= 0 ppm, got $ppm"))
+        throw(ArgumentError("$name: got $ppm, expected a finite CO2 concentration >= 0 ppm"))
     return ppm
 end
 
 function _check_finite(name, value)
-    isfinite(value) || throw(ArgumentError("$name must be finite, got $value"))
+    isfinite(value) || throw(ArgumentError("$name: got $value, expected a finite number"))
     return value
 end
 
@@ -105,10 +105,10 @@ end
 """
     CO2Mask
 
-Where the scenario CO2 applies; elsewhere the cell gets half of it (the
+Where the scenario CO2 applies. Elsewhere, each cell gets half of it (the
 regional 2×CO2 experiments): [`UniformMask`](@ref), [`LatitudeMask`](@ref),
-[`SurfaceMask`](@ref). A mask acts on the scenario only; the spin-up and the
-control run on the control CO2 everywhere.
+[`SurfaceMask`](@ref). A mask acts on the scenario only. The spin-up and the
+control run use the control CO2 everywhere.
 """
 abstract type CO2Mask end
 
@@ -135,9 +135,9 @@ end
 """
     SurfaceMask(surface)
 
-The scenario CO2 applies over `:ocean` or over `:land_ice`, as the control
-run's annual-mean ice cover defines them. A scenario with this mask needs a
-control run: `RunSpec(ctrl = 0)` is an `ArgumentError`.
+The scenario CO2 applies over `:ocean` or over `:land_ice`. The control run's annual-mean 
+ice cover defines these regions. A scenario with this mask needs a control run.
+`RunSpec(ctrl = 0)` raises a `ArgumentError`.
 """
 struct SurfaceMask <: CO2Mask
     surface::Symbol
@@ -183,7 +183,7 @@ struct SolarCycle <: Solar
     # `period` divides the year in the solar factor
     function SolarCycle(amplitude::Real, period::Real)
         (isfinite(period) && period > 0) ||
-            throw(ArgumentError("SolarCycle period must be a finite number of years > 0, got $period"))
+            throw(ArgumentError("SolarCycle period: got $period, expected a finite number of years > 0"))
         return new(_check_finite(:amplitude, amplitude), period)
     end
 end
@@ -191,12 +191,12 @@ end
 """
     SolarTable(kind, index)
 
-Insolation from the dataset's solar scenario tables: `kind` is `:paleo` (231
-kyr ago), `:obliquity` or `:eccentricity`; `index` selects the table row of
-the last two. Obliquity row `k` is `-25 + k/2` degrees (`k` = 0, 5, ..., 230),
-eccentricity row `k` is `-0.30 + 0.01k` (`k` = 0, ..., 60; negative puts
-perihelion in July). The default is the row nearest the present-day orbit:
-95 (22.5 degrees) and 32 (0.02).
+Insolation from the dataset's solar scenario tables. Set `kind` to `:paleo` (231
+kyr ago), `:obliquity` or `:eccentricity`. Set `index` to pick the table row. For
+obliquity, row `k` is `-25 + k/2` degrees (`k` = 0, 5, ..., 230). For eccentricity 
+row `k` is `-0.30 + 0.01k` (`k` = 0, ..., 60). A negative value puts perihelion in July). 
+The default is the row nearest the present-day orbit: row 95 (22.5°) for obliquity and 
+32 (0.02) for eccentricity.
 """
 struct SolarTable <: Solar
     kind::Symbol
@@ -212,15 +212,15 @@ const _MODERN_ROW = Dict(:obliquity => 95, :eccentricity => 32)
 """
     EarthSunDistance(percent)
 
-The Earth-Sun distance changed by `percent` percent of today's; positive is
-further away. Insolation scales with the inverse square, so `percent = 1` gives
-about 2 % less sunlight. `percent` is greater than -100.
+The Earth-Sun distance changed by `percent` percent of today's (positive is
+further away). Insolation scales with the inverse square, so `percent = 1` gives
+about 2 % less sunlight. (`percent` > -100)
 """
 struct EarthSunDistance <: Solar
     percent::Float32
     function EarthSunDistance(percent::Real)
         (isfinite(percent) && percent > -100) ||
-            throw(ArgumentError("EarthSunDistance percent must be finite and > -100, got $percent"))
+            throw(ArgumentError("EarthSunDistance percent: got $percent, expected a finite number > -100"))
         return new(percent)
     end
 end

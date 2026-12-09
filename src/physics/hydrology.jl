@@ -165,7 +165,7 @@ function hydro!(ws::ModelWorkspace, Ts, q, fields::ClimateFields, slice::Int, p:
             end
         end
     else
-        error("Unknown evaporation scheme :$(h.evaporation)")
+        error("evaporation: got :$(h.evaporation), expected :original, :skin, :original_gust or :skin_gust")
     end
 
     return (Q_lat=Q_lat,

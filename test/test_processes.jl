@@ -5,7 +5,7 @@
     p = Processes()
     @test (p.atmosphere, p.clouds, p.hydrology, p.ocean, p.topography) == (true, :observed, :full, :full, :observed)
     @test Processes(clouds=:uniform).clouds === :uniform
-    @test_throws ArgumentError Processes(clouds=:off)
+    @test_throws "clouds: got :off, expected :observed, :none or :uniform" Processes(clouds=:off)
     @test_throws ArgumentError Processes(ocean=:slab)
     @test_throws ArgumentError Hydrology(rain=:best)
     @test_throws ArgumentError Hydrology(evaporation=:bogus)

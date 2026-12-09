@@ -1,7 +1,7 @@
-# The net heat flux into the surface and into the atmosphere (W/m2), defined
-# once for the flux-correction spin-up and the run. Macros, not functions: a
-# function call changes how `@turbo` contracts `em * LW_surf` and so changes
-# `Ta` in the last digit. They read the flux arrays by name from the caller.
+# The net heat flux into the surface and into the atmosphere (W/m2), shared by
+# the spin-up and the run. 
+# Macros (not functions): a function call changes how `@turbo` contracts `em * LW_surf`,
+# which shifts `Ta` in the last digit. The macros read the flux arrays by name from the caller.
 
 macro surface_flux(i, j)
     return esc(:(SW[$i, $j] + LW_surf[$i, $j] - LW_down[$i, $j] + Q_lat[$i, $j] + Q_sens[$i, $j]))
@@ -12,7 +12,7 @@ macro atmosphere_flux(i, j)
 end
 
 # The same sums at one cell of a `tendencies!` result, for tests and tools.
-# Outside `@turbo` they can differ from the loops' values in the last digit.
+# Outside `@turbo`, the sums can differ from the loop values in the last digit.
 function surface_flux(tend, i, j)
     SW, LW_surf, LW_down, Q_lat, Q_sens = tend.SW, tend.LW_surf, tend.LW_down, tend.Q_lat, tend.Q_sens
     return @surface_flux(i, j)
@@ -33,23 +33,23 @@ _step_view(t::ModelTime, CO2, Ts, Ta, To, q, tend, fields, r) = (; time=t, phase
 """
     BudgetCheck()
 
-An observer for [`greb_model!`](@ref)'s `observer` keyword that checks the
-model's bookkeeping. Each step it works out what the surface, air and ocean
-temperatures and the humidity should become from the step's flows (the
-limiters included) and compares that with what the model stored.
+An observer for the `observer` keyword of [`greb_model!`](@ref). It checks the
+model's bookkeeping. Each step, it computes the expected surface, air and ocean
+temperatures and the humidity. It uses the step's flows, including the limiters,
+and compares these with what the stored values.
 
-After the run it holds, over all steps and cells:
+After the run it holds these values, over all steps and cells:
 
 | Field | Meaning |
 |:------|:--------|
-| `steps` | steps checked |
-| `surface`, `atmosphere`, `ocean` | largest difference between the expected and the stored `Ts`, `Ta`, `To` [K] |
-| `water` | the same for `q` [kg/kg] |
-| `floor_Ts`, `floor_Ta` | cells held at the temperature floor `min_T_K` |
-| `humidity_low`, `humidity_high` | cells where the humidity change was limited |
-| `rain_limit` | cells where rain was set to the rain limit (`rain = :rh` only) |
+| `steps` | Number of steps checked |
+| `surface`, `atmosphere`, `ocean` | Largest difference between the expected and stored `Ts`, `Ta`, `To` [K] |
+| `water` | Largest difference for `q` [kg/kg] |
+| `floor_Ts`, `floor_Ta` | Cells held at the temperature floor `min_T_K` |
+| `humidity_low`, `humidity_high` | Cells where the humidity change was limited |
+| `rain_limit` | Cells where rain was set to the rain limit (`rain = :rh` only) |
 
-Not exported: create it with `GREBClimate.BudgetCheck()`.
+Not exported: create it with `GREBClimate.BudgetCheck()`
 """
 Base.@kwdef mutable struct BudgetCheck
     Ts::Matrix{Float32} = zeros(Float32, xdim, ydim)
@@ -85,8 +85,8 @@ end
 
 _floor(T) = ifelse(T < min_T_K, min_T_K, T)
 
-# Redo the state update from the state saved at :after_tendencies, count the
-# floors and clamps it applies, and keep the largest difference from the model's result
+# Recompute the state update from the state saved at :after_tendencies.
+# Count the floors and clamps it applies, and keep the largest difference from the model's result.
 function _check_step!(b::BudgetCheck, view)
     tend, fields, slice = view.tend, view.fields, view.step_of_year
     r = view.resolved
@@ -123,23 +123,29 @@ end
 """
     RangeCheck(; Ts=(100, 360), Ta=(100, 360), To=(250, 330), q=(0, 0.08))
 
-An observer for [`greb_model!`](@ref)'s `observer` keyword that notices a run
-which leaves the physical range without going non-finite: a cell can run away
-to 1e24 K and still look like a result. Each keyword is the allowed
-`(lowest, highest)` value of that field, in K and kg/kg; the defaults are well
-outside what any preset reaches (`Ts` 155 to 325 K, `Ta` 162 to 329 K, `To` 266
-to 313 K, `q` up to 0.039 kg/kg).
+An observer for the `observer` keyword of [`greb_model!`](@ref). It detects a run
+that leaves the physical range but stays finite. Without this check, a cell can
+run away to 1e24 K and still look like a valid result.
 
-After the run it holds:
+Each keyword sets the allowed `(lowest, highest)` range for one field, in K or kg/kg. 
+The defaults lie well outside the values that any preset reaches:
+
+- `Ts`: 155 to 325 K
+- `Ta`: 162 to 329 K
+- `To`: 266 to 313 K
+- `q`: up to 0.039 kg/kg
+
+After the run, the observer holds these values:
 
 | Field | Meaning |
 |:------|:--------|
-| `steps` | steps checked |
-| `seen` | lowest and highest value of each field over the run |
+| `steps` | Number of steps checked |
+| `seen` | Lowest and highest value of each field over the run |
 | `first` | `nothing`, or the first step outside the range: `(phase, step, year, field, value)` |
 
 `GREBClimate.in_range(check)` is `true` when no step left the range. A NaN
-counts as outside. Not exported: create it with `GREBClimate.RangeCheck()`.
+counts as outside. 
+Not exported: create it with `GREBClimate.RangeCheck()`
 """
 mutable struct RangeCheck
     limits::NamedTuple{(:Ts, :Ta, :To, :q),NTuple{4,Tuple{Float32,Float32}}}
@@ -156,9 +162,8 @@ end
 in_range(c::RangeCheck) = c.first === nothing
 
 """
-Lowest and highest value of `A` and the number of cells outside
-`lower..upper`. A NaN fails both comparisons, so it counts as outside; the
-extremes skip it.
+Lowest and highest value of `A` and the number of cells outside `lower..upper`. 
+A NaN fails both comparisons, so it counts as outside; the extremes skip it.
 """
 function _range(A::AbstractMatrix{Float32}, lower::Float32, upper::Float32)
     lo, hi, outside = Inf32, -Inf32, 0

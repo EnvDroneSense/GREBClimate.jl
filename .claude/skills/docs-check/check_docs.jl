@@ -49,9 +49,24 @@ function check_versions()
     return String[]
 end
 
+# Every `_msg("D1", ...)` code in src/ has an entry on the troubleshooting page, and the reverse.
+function check_error_codes()
+    used = Set{String}()
+    for (dir, _, names) in walkdir(joinpath(ROOT, "src")), n in names
+        endswith(n, ".jl") &&
+            union!(used, (m[1] for m in eachmatch(r"_msg\(\"([A-Z]\d+)\"", read(joinpath(dir, n), String))))
+    end
+    page = read(joinpath(ROOT, "docs", "src", "troubleshooting.md"), String)
+    documented = Set(m[1] for m in eachmatch(r"(?m)^## ([A-Z]\d+) ", page))
+    println("  $(length(used)) error codes in src/, $(length(documented)) on the page")
+    return vcat(["code $c has no entry in docs/src/troubleshooting.md" for c in sort!(collect(setdiff(used, documented)))],
+        ["entry $c in docs/src/troubleshooting.md is not used in src/" for c in sort!(collect(setdiff(documented, used)))])
+end
+
 failures = String[]
 for (title, check) in ("local markdown links resolve" => check_links,
-    "Julia version claims agree" => check_versions)
+    "Julia version claims agree" => check_versions,
+    "error codes match the troubleshooting page" => check_error_codes)
     println("\n", title)
     found = check()
     foreach(f -> println("  FAIL  ", f), found)

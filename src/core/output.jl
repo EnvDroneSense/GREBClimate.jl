@@ -12,10 +12,13 @@ const _SAMPLE_CELLS = (_sample_cell(178, 9), _sample_cell(58, 51))
 """
     diagnostics!(t::ModelTime, surf::SurfaceState, state)
 
-Accumulate the current timestep into `state`'s annual-mean buffers. At the
-last timestep of the year, average them, log the annual summary line
-(the area-weighted global mean and two sample cells, in °C) with `@info`, and
-reset the accumulators for the next year.
+Add the current timestep to the annual-mean buffers in `state`.
+
+At the last timestep of the year:
+
+1. Average the buffers.
+2. Log the annual summary with `@info`. The summary: area-weighted global mean + two sample cells (°C)
+3. Reset the buffers for the next year.
 """
 function diagnostics!(t::ModelTime, surf::SurfaceState, state::ModelState)
     # Accumulate
@@ -36,7 +39,11 @@ function diagnostics!(t::ModelTime, surf::SurfaceState, state::ModelState)
         # Annual-mean surface temperature (°C): global mean and the two sample cells
         celsius(T) = round(T - 273.15; digits=2)
         cells = join(("$label $(celsius(state.Ts_annual_mean[i, j]))" for (label, i, j) in _SAMPLE_CELLS), "; ")
-        @info "$(_year_label(t)): Ts global mean $(celsius(global_mean(state.Ts_annual_mean))) °C; $cells"
+        mean_Ts = global_mean(state.Ts_annual_mean)
+        # A diverged run would otherwise go on to the end and return NaN
+        state.strict && !isfinite(mean_Ts) &&
+            error(_msg("R2", "run diverged in $(_year_label(t)): global mean Ts is $mean_Ts"))
+        @info "$(_year_label(t)): Ts global mean $(celsius(mean_Ts)) °C; $cells"
 
         # Reset accumulators
         fill!(state.Ts_annual_mean, 0.0f0)
@@ -48,11 +55,11 @@ end
     output!(t::ModelTime, surf::SurfaceState, tend, ws, output_buf, times, acc)
 
 Accumulate the current timestep into `acc`. On the last timestep of a month,
-push the monthly-mean [`MonthlyRecord`](@ref) onto `output_buf` and its
-[`RecordTime`](@ref) onto `times`, and reset `acc`. `tend` is the
-`NamedTuple` [`tendencies!`](@ref) returns; `ws.precip`/`evap`/
-`qcrcl` hold this step's converted precipitation/evaporation/moisture-
-circulation output.
+push the monthly-mean [`MonthlyRecord`](@ref) onto `output_buf` + its
+[`RecordTime`](@ref) onto `times`. Then reset `acc`. 
+
+`tend` is the `NamedTuple` [`tendencies!`](@ref) returns; `ws.precip`/`evap`/
+`qcrcl` hold this step's converted precipitation, evaporation, moisture-circulation output.
 """
 function output!(t::ModelTime, surf::SurfaceState, tend, ws::ModelWorkspace,
         output_buf::Vector{MonthlyRecord}, times::Vector{RecordTime}, acc::MonthlyAccumulator)
@@ -70,13 +77,14 @@ end
     time_loop!(t::ModelTime, CO2, Ts, Ta, To, q, output_buf, times, fields, state, ws, acc, r::ResolvedConfig;
                ws_a=ws, ws_q=ws, observer=nothing)
 
-One full model timestep at time `t`: computes [`tendencies!`](@ref),
-integrates `Ts`/`Ta`/`To`/`q` forward with flux corrections applied, runs
-[`seaice!`](@ref), then calls [`output!`](@ref) and
-[`diagnostics!`](@ref). It forwards `ws_a`/`ws_q` to
-[`tendencies!`](@ref), whose docstring describes the opt-in threading they
-enable. `observer` is called before and after the update (see
-[`greb_model!`](@ref)).
+One full model timestep at time `t`:
+
+1. Compute the tendencies with [`tendencies!`](@ref).
+2. Integrate `Ts`, `Ta`, `To` and `q` forward. Apply the flux corrections.
+3. Run [`seaice!`](@ref).
+4. Call [`output!`](@ref) and [`diagnostics!`](@ref).
+
+`observer` is called before and after the update. (See [`greb_model!`](@ref))
 """
 function time_loop!(t::ModelTime, CO2, Ts, Ta, To, q, output_buf, times,
         fields::ClimateFields, state::ModelState, ws::ModelWorkspace, acc::MonthlyAccumulator,

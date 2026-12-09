@@ -15,10 +15,9 @@ _final_year(records) = records[max(1, end-months_per_year+1):end]
 """
     scenario_anomalies(scnr_records, scnr_times, ctrl_clim)::Vector{MonthlyRecord}
 
-Subtract the matching calendar month of `ctrl_clim` (from
-[`monthly_climatology`](@ref)) from each record in `scnr_records`,
-turning absolute monthly output into anomalies relative to the control run.
-`scnr_times` holds the [`RecordTime`](@ref) of each record.
+Subtract the matching calendar month of `ctrl_clim` from each record in `scnr_records`.
+`ctrl_clim` comes from [`monthly_climatology`](@ref). The result is anomalies relative to 
+the control run. `scnr_times` holds the [`RecordTime`](@ref) of each record.
 """
 function scenario_anomalies(scnr_records::Vector{MonthlyRecord}, scnr_times::Vector{RecordTime},
         ctrl_clim::Vector{MonthlyRecord})::Vector{MonthlyRecord}
@@ -38,7 +37,7 @@ function ice_climatology(ctrl_output::Vector{MonthlyRecord})
     isempty(ctrl_output) && return ice_months
 
     for (mon, rec) in enumerate(_final_year(ctrl_output))
-        @. ice_months[:, :, mon] = rec.ice   # note: field name is `ice`, not `ice_cover`
+        @. ice_months[:, :, mon] = rec.ice
     end
 
     return ice_months

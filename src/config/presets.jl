@@ -4,11 +4,11 @@
     Config(; scenario=Scenario(), processes=Processes(), hydrology=Hydrology(),
              corrections=SpinUp(3))
 
-Everything a run needs besides its length ([`RunSpec`](@ref)) and the data:
-what the experiment imposes ([`Scenario`](@ref)), which physics runs
-([`Processes`](@ref)), the hydrology scheme ([`Hydrology`](@ref)), how the flux
-corrections are obtained ([`Corrections`](@ref)). The default is the full model
-under constant 340 ppm. Build named experiments with [`preset`](@ref).
+Everything a run needs except its length ([`RunSpec`](@ref)) and the data.
+The parts are the experiment ([`Scenario`](@ref)), the physics that runs
+([`Processes`](@ref)), the hydrology scheme ([`Hydrology`](@ref)) and the
+flux corrections ([`Corrections`](@ref)). The default is the full model
+under constant 340 ppm CO₂. Build named experiments with [`preset`](@ref).
 """
 Base.@kwdef struct Config
     scenario::Scenario = Scenario()
@@ -34,14 +34,14 @@ Base.@kwdef struct RunSpec
     scnr::Int = 1
     function RunSpec(ctrl::Integer, scnr::Integer)
         (ctrl >= 0 && scnr >= 0) ||
-            throw(ArgumentError("RunSpec years must be >= 0, got ctrl = $ctrl, scnr = $scnr"))
+            throw(ArgumentError("RunSpec: got ctrl = $ctrl, scnr = $scnr, expected years >= 0"))
         return new(ctrl, scnr)
     end
 end
 
-# The scenario of every named experiment. The CO2-table runs (IPCC tables,
-# historical, a user's file) and A1B start from a 280 ppm control; orbital runs
-# start in year 1 and are returned absolute.
+# The scenario of each named experiment.
+# CO2-table runs (IPCC tables, historical, a user file) and A1B start from a
+# 280 ppm control. Orbital runs start in year 1 and return absolute values.
 const _TABLE = (control_co2=280,)
 const _ORBITAL = (start_year=1, output=:absolute)
 const _PRESET_SCENARIOS = Dict{Symbol,Scenario}(
@@ -97,9 +97,9 @@ The names [`preset`](@ref) accepts, sorted.
 """
 preset_names() = sort!(collect(keys(_PRESET_SCENARIOS)))
 
-# Presets whose physics differs from the default Config (see `preset`). With
-# the fitted rain scheme and moisture convergence a switched-off process can
-# make a deconstruction run diverge.
+# Presets whose physics differs from the default Config (see `preset`). 
+# With the fitted rain scheme and moisture convergence a switched-off 
+# process can make a deconstruction run diverge.
 const _PRESET_PHYSICS = Dict{Symbol,NamedTuple}(
     :decon_mean_climate => (processes=Processes(moisture_convergence=false),
         hydrology=mscm_hydrology(), corrections=Stored()),
@@ -110,22 +110,29 @@ const _PRESET_PHYSICS = Dict{Symbol,NamedTuple}(
     preset(name; processes=nothing, hydrology=nothing, corrections=nothing,
            index=nothing, percent=nothing, path=nothing) -> Config
 
-The [`Config`](@ref) of a named experiment ([`preset_names`](@ref) lists them).
-`processes` and `hydrology` change the preset's physics: a NamedTuple such as
-`(ocean = :none,)` changes those options, a [`Processes`](@ref) or
-[`Hydrology`](@ref) replaces them. `index` selects the table row of
-`:obliquity`/`:eccentricity` (default: the row nearest today, see
-[`SolarTable`](@ref)), `percent` the distance change of `:earth_sun_distance`,
-`path` the CO2 file of `:custom_co2`. A keyword that the preset does not use is
-an `ArgumentError`.
+Return the [`Config`](@ref) of a named experiment. [`preset_names`](@ref) lists the names.
 
-Every preset runs the default physics with a 3-year [`SpinUp`](@ref), except
-the two deconstructions. These run the MSCM physics ([`mscm_hydrology`](@ref),
-`moisture_convergence = false`) that their switches were designed for.
-`:decon_mean_climate` (mean-climate deconstruction; run it with
-`RunSpec(scnr = 0)`) also takes the [`Stored`](@ref) corrections, so a
-switched-off process changes the climate. `:decon_2xco2` is the 2×CO2-response
-deconstruction.
+Options:
+
+- `processes`, `hydrology`: change the preset's physics. A NamedTuple such as
+  `(ocean = :none,)` changes only the listed options. A [`Processes`](@ref) or
+  [`Hydrology`](@ref) value replaces the whole setting.
+- `index`: the table row for `:obliquity` and `:eccentricity`. The default is the
+  row nearest today. See [`SolarTable`](@ref).
+- `percent`: the distance change for `:earth_sun_distance`.
+- `path`: the CO2 file for `:custom_co2`.
+
+A keyword that the preset does not use raises an `ArgumentError`.
+
+Most presets use the default physics with a 3-year [`SpinUp`](@ref). The two
+deconstructions are the exception. They use the MSCM physics
+([`mscm_hydrology`](@ref), with `moisture_convergence = false`), which their
+switches were designed for.
+
+- `:decon_mean_climate`: the mean-climate deconstruction. Run it with
+  `RunSpec(scnr = 0)`. It uses the [`Stored`](@ref) corrections, so a switched-off
+  process changes the climate.
+- `:decon_2xco2`: the 2×CO2-response deconstruction.
 
 ```jldoctest
 julia> preset(:co2_double).scenario.co2
@@ -137,7 +144,7 @@ function preset(name::Symbol; processes::Union{Processes,NamedTuple,Nothing}=not
         index::Union{Integer,Nothing}=nothing, percent::Union{Real,Nothing}=nothing,
         path::Union{AbstractString,Nothing}=nothing)
     haskey(_PRESET_SCENARIOS, name) ||
-        throw(ArgumentError("unknown preset :$name; known: $(join((":$p" for p in preset_names()), ", "))"))
+        throw(ArgumentError("preset: got :$name, expected $(_list(preset_names()))"))
     s = _PRESET_SCENARIOS[name]
     uses_index = s.solar isa SolarTable && s.solar.kind !== :paleo
     for (kw, value, used) in ((:index, index, uses_index), (:percent, percent, s.solar isa EarthSunDistance),
@@ -158,7 +165,7 @@ _change(default, new) = new
 _change(default, ::Nothing) = default
 function _change(default::T, new::NamedTuple) where {T}
     for k in keys(new)
-        k in fieldnames(T) || throw(ArgumentError("$(nameof(T)) has no option $k"))
+        k in fieldnames(T) || throw(ArgumentError("$(nameof(T)): got option :$k, expected $(_list(fieldnames(T)))"))
     end
     return _with(default; new...)
 end

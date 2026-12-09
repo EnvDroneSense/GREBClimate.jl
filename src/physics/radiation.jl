@@ -80,7 +80,7 @@ function LWradiation!(ws::ModelWorkspace, Ts, Ta, q, CO2, fields::ClimateFields,
     # cloud adjustment, and surface/downward longwave flux
     for j in 1:ydim
         @inbounds @fastmath @simd ivdep for i in 1:xdim
-            e_vapor = wz_air[i, j] * r_qviwv * q[i, j]  # water vapor [kg/m²]
+            e_vapor = wz_air[i, j] * r_qviwv * q[i, j]   # water vapor [kg/m²]
             e_co2 = wz_air[i, j] * CO2 * co2_part[i, j]  # CO2 [ppm scaled by pressure]
             em_val = p4 * fastlog(p1 * e_co2 + p2 * e_vapor + p3) +
                      p7 +

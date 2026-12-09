@@ -1,17 +1,16 @@
 """
     tendencies!(CO2, Ts, Ta, To, q, fields, state, ws, slice, r::ResolvedConfig; ws_a=ws, ws_q=ws)
 
-Run one timestep's physics and return a named tuple of the fluxes and
-tendencies that the caller's state update and [`output!`](@ref) read. [`circulation!`](@ref) (temperature, then humidity) starts first. Then
-[`SWradiation!`](@ref) → [`LWradiation!`](@ref) → sensible heat →
-[`hydro!`](@ref) → [`deep_ocean!`](@ref) run on `ws`.
+Runs the physics of one timestep and returns a named tuple of the fluxes and tendencies. 
+The caller's state update and [`output!`](@ref) read this tuple.
 
-The two `circulation!` calls are independent of each other and of every
-other stage (each reads only pre-timestep state and writes disjoint
-buffers), so when the caller supplies distinct `ws_a`/`ws_q` workspaces
-*and* `Threads.nthreads() > 1`, they run concurrently via `Threads.@spawn`
-while the remaining stages run on `ws`. With the default `ws_a=ws_q=ws` they
-run one after the other.
+[`circulation!`](@ref) (temperature, then humidity) runs first. Then [`SWradiation!`](@ref) 
+→ [`LWradiation!`](@ref) → sensible heat → [`hydro!`](@ref) → [`deep_ocean!`](@ref) run on `ws`
+
+The two `circulation!` calls are independent of each other or other stages. Each reads only 
+pre-timestep state and writes disjoint buffers. If the caller supplies distinct `ws_a` and `ws_q` 
+workspaces *and* `Threads.nthreads() > 1`, they run concurrently via `Threads.@spawn`. 
+With the default `ws_a = ws_q = ws`, they run one after the other.
 """
 function tendencies!(CO2, Ts, Ta, To, q, fields::ClimateFields, state::ModelState, ws::ModelWorkspace,
         slice::Int, r::ResolvedConfig; ws_a::ModelWorkspace=ws, ws_q::ModelWorkspace=ws)

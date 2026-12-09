@@ -4,11 +4,11 @@
 """
     forcing(t::ModelTime, r::ResolvedConfig) -> (CO2, sw_solar_forcing)
 
-The scenario's CO2 (ppm) and solar multiplier at time `t`, from its
-[`CO2Path`](@ref) and [`Solar`](@ref) parts. CO2 is 0 with
-`Processes(co2 = false)`. It changes nothing: where the CO2 applies is set
-once, at the start of the scenario, by `apply_co2_mask!` and
-`apply_surface_mask!`.
+The scenario's CO2 (ppm) and solar multiplier at time `t`. They come from the [`CO2Path`](@ref) 
+and [`Solar`](@ref) parts. With `Processes(co2 = false)`, the CO2 is 0.
+
+This function changes no state. The start of the scenario sets where the CO2 applies. 
+[`apply_co2_mask!`](@ref) and [`apply_surface_mask!`](@ref) set it once.
 """
 function forcing(t::ModelTime, r::ResolvedConfig)
     s = r.config.scenario
@@ -18,9 +18,15 @@ end
 
 _co2_at(c::ConstantCO2, t, r) = c.ppm
 
+# The one text for a year the CO2 table lacks: `greb_model!` raises it before the
+# run starts, `_co2_at` raises it at the step
+function _co2_year_error(year, table)
+    held = isempty(table) ? "is empty" : "holds $(minimum(keys(table)))-$(maximum(keys(table)))"
+    return ArgumentError(_msg("R3", "CO2 table: no value for year $year, it $held"))
+end
+
 function _co2_at(::Union{CO2Table,CO2File}, t, r)
-    haskey(r.co2_table, year(t)) ||
-        error("No CO2 data for year $(year(t)) in the scenario's CO2 table (loaded $(length(r.co2_table)) years)")
+    haskey(r.co2_table, year(t)) || throw(_co2_year_error(year(t), r.co2_table))
     return r.co2_table[year(t)]
 end
 
@@ -63,11 +69,13 @@ _solar_factor(s::EarthSunDistance, t) = (1.0f0 / (1.0f0 + 0.01f0 * s.percent))^2
 """
     apply_co2_mask!(fields::ClimateFields, mask::CO2Mask)
 
-Set `fields.co2_part`, the fraction of the scenario CO2 each cell gets: 1
-everywhere, then 0.5 outside a [`LatitudeMask`](@ref) band. `greb_model!`
-calls it at the start of the scenario; the spin-up and the control run on the
-full CO2 everywhere. A [`SurfaceMask`](@ref) needs the control run's ice cover
-and is set by `apply_surface_mask!`.
+Sets `fields.co2_part`, the fraction of the scenario CO2 that each cell gets.
+Every cell starts at 1. Cells outside a [`LatitudeMask`](@ref) band get 0.5.
+
+[`greb_model!`](@ref) calls this at the start of the scenario. 
+The spin-up and the control run use the full CO2 everywhere.
+
+A [`SurfaceMask`](@ref) needs the control run's ice cover. [`apply_surface_mask!`](@ref) sets it.
 """
 function apply_co2_mask!(fields::ClimateFields, mask::CO2Mask)
     fields.co2_part .= 1.0f0
@@ -77,9 +85,8 @@ end
 
 _latitude_mask!(co2_part, ::CO2Mask) = co2_part
 
-# The tropics band runs from 33.75 S to 30 N, as in the original code. In the
-# two rows at the band edge that are halved, every fourth longitude keeps the
-# full CO2.
+# The tropics band runs from 33.75 S to 30 N (see the original fortran code).
+# In the two edge rows that are halved, every fourth longitude keeps the full CO2.
 const _tropics_south = -33.75f0
 const _tropics_north = 30.0f0
 
@@ -103,11 +110,14 @@ end
 """
     apply_surface_mask!(fields::ClimateFields, mask::CO2Mask, icmn_ctrl)
 
-Set `fields.co2_part` for a [`SurfaceMask`](@ref) from the control run's
-monthly ice cover `icmn_ctrl` (`xdim × ydim × 12`, from
-[`ice_climatology`](@ref)), averaged over the year: a cell with an annual mean
-of 0.5 or more is ice. `:ocean` halves CO2 over land and over ice, `:land_ice`
-halves it over ice-free ocean. A no-op for every other mask.
+Sets `fields.co2_part` for a [`SurfaceMask`](@ref). It uses the control run's monthly ice cover, 
+`icmn_ctrl`. The array has size `xdim × ydim × 12` and comes from [`ice_climatology`](@ref). 
+The function takes the annual mean of each cell. A cell with an annual mean of 0.5 or more counts as ice.
+
+- `:ocean` halves the CO2 over land and over ice.
+- `:land_ice` halves the CO2 over ice-free ocean.
+
+For every other mask, this function does nothing.
 """
 apply_surface_mask!(fields::ClimateFields, ::CO2Mask, icmn_ctrl) = nothing
 

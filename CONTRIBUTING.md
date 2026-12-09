@@ -1,8 +1,7 @@
 # Contributing to GREBClimate.jl
 
-Contributions are welcome - bug reports, physics questions, performance work,
-documentation fixes. This page covers how to get the package running locally,
-what the test suite expects, and the few conventions that are easy to get wrong.
+Contributions are welcome - bug reports, physics questions, performance work, documentation fixes. 
+This page covers how to get the package running locally, what the test suite expects, and a couple coding conventions.
 
 ## Getting set up
 
@@ -46,12 +45,10 @@ GREBClimate.jl/
 ```
 
 Git ignores `greb_input_data/` (the dataset) and `Data/` (raw `.bin` inputs).
-The model needs the dataset at runtime. Maintainers need the raw inputs.
 
 ## Input data
 
-The package needs the GREB input dataset (439 MB unpacked, a 321 MB download) to run the model.
-`greb_data_dir()` resolves it in this order:
+The package needs the GREB input dataset (439 MB unpacked, a 321 MB download) to run the model. `greb_data_dir()` resolves it in this order:
 
 1. an explicit path you pass
 2. the `GREB_DATA` environment variable
@@ -59,12 +56,9 @@ The package needs the GREB input dataset (439 MB unpacked, a 321 MB download) to
 4. a copy downloaded earlier
 5. a download via [DataDeps.jl](https://github.com/oxinabox/DataDeps.jl)
 
-Only step 5 touches the network, and it prompts before downloading. See
-[DATA_README.md](DATA_README.md) for the raw-file inventory.
+Only step 5 touches the network, and it prompts before downloading. See [DATA_README.md](DATA_README.md) for the raw-file inventory.
 
-You do **not** need the dataset to contribute. Tests that require it resolve
-with `allow_download=false` and skip when it is absent. This is how
-CI runs.
+You do **not** need the dataset to contribute. Tests that require it resolve with `allow_download=false` and skip when it is absent. This is how CI runs.
 
 ## Tests
 
@@ -83,7 +77,15 @@ The developer docs page [Testing](docs/src/dev/testing.md) has every command and
 
 ## Conventions
 
-Fields are `Float32`, kernels do not allocate, and four kernels stay free of `@turbo`. A change that must not alter results is checked with `tools/checks/bit_identity.jl`. Source folders follow `.JuliaFormatter.toml`, and a CI job fails on unformatted files. See [Code conventions](docs/src/dev/conventions.md) for the details, the formatting command and the docs build.
+- Fields use `Float32`.
+- Kernels do not allocate memory.
+- Four kernels do not use `@turbo`.
+
+To check that a change does not alter results, run `tools/checks/bit_identity.jl`.
+
+Source folders follow `.JuliaFormatter.toml`. A CI job fails on unformatted files.
+
+See [Code conventions](docs/src/dev/conventions.md) for the details, the formatting command, and the docs build.
 
 ## Branches
 
@@ -96,11 +98,7 @@ Fields are `Float32`, kernels do not allocate, and four kernels stay free of `@t
 | `physics/<module>` | One physics module each, from `dev` |
 | `archive/*` (tags) | Old branch tips kept for reference |
 
-Open pull requests against the branch you branched from. Shared
-infrastructure (hooks, loaders, formats) goes on `dev-refactor` and reaches
-`dev` before a module relies on it; keep infrastructure and module code in
-separate commits. A `physics/*` branch can be frozen when nothing else
-depends on it; `physics/volcanic` is frozen, so do not build on it.
+Open pull requests against the branch you branched from. Shared infrastructure (hooks, loaders, formats) goes on `dev-refactor` and reaches `dev` before a module relies on it; keep infrastructure and module code in separate commits. A `physics/*` branch can be frozen when nothing else depends on it; `physics/volcanic` is frozen, so do not build on it.
 
 ## Opening a pull request
 
@@ -111,37 +109,39 @@ depends on it; `physics/volcanic` is frozen, so do not build on it.
 
 ## Reporting a bug
 
-First check that the input data is complete and where `greb_data_dir()`
-expects it, and that your Julia and package versions meet the requirements.
-Then open an issue with the Julia version (`versioninfo()`), the OS, the
-experiment configuration (`preset`/`Config` call and any options you
-changed), and the full error or the unexpected output. Use a `RunSpec` short
-enough to reproduce the problem quickly.
+Before you open an issue, check two things:
+
+1. The input data is complete, and it is where `greb_data_dir()` expects it.
+2. Your Julia and package versions meet the requirements.
+
+Then open an issue. Include these items:
+
+- The Julia version, from `versioninfo()`
+- The OS
+- The experiment configuration. This is the `preset` or `Config` call, and any options you changed
+- The full error, or the unexpected output
+
+Use a short `RunSpec`, so the problem reproduces quickly.
 
 ## Roadmap
 
 We especially welcome contributions to these items:
 
 - **NetCDF output** - optional direct write of monthly means.
-- **Visualization dashboard** - interactive maps and time series, similar to the
-  [MSCM interactive database](https://mscm.dkrz.de/GREB_model.html?locale=EN).
-- **Physics guide** - a derivation-level companion to the
-  [Model overview](https://EnvDroneSense.github.io/GREBClimate.jl/stable/model/).
+- **Visualization dashboard** - interactive maps and time series, similar to the [MSCM interactive database](https://mscm.dkrz.de/GREB_model.html?locale=EN).
+- **Physics guide** - a derivation-level companion to the [Model overview](https://EnvDroneSense.github.io/GREBClimate.jl/stable/model/).
 
 ## Credits
 
-GREBClimate.jl is a Julia translation. The model itself is the work of the
-GREB developers at Monash University:
+GREBClimate.jl is a Julia translation. The model itself is the work of the GREB developers at Monash University:
 
 - **Dietmar Dommenget** - original GREB model
 - **Janine Flöter** - original GREB model
 - **Tobias Bayr** - GREB development
 - **Christian Stassen** - hydrological cycle (MSCM)
-- **Kerry Nice, Mike Rezny, Dietmar Kasang** - Monash Simple Climate Model
-  experiments and database
+- **Kerry Nice, Mike Rezny, Dietmar Kasang** - Monash Simple Climate Model experiments and database
 
-See the References section of the [README](README.md) for the papers, which are
-the right thing to cite for the model.
+To cite the model, use [CITATION.cff](CITATION.cff).
 
 The Julia package is the work of:
 

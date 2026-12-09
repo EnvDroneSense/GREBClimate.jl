@@ -1,32 +1,32 @@
 # =============================================================================
-# data.jl - locating the JLD2 input dataset (not shipped with the package).
-# `greb_data_dir()` resolves where it lives, falling back to a DataDeps.jl
-# download of the core pack; `download_greb_pack` adds an optional pack.
+# Locating the JLD2 input dataset (not shipped with the package).
+# `greb_data_dir()` finds the dataset. If none is found, it falls back to a
+# DataDeps.jl download of the core pack. `download_greb_pack` adds an optional pack.
 # =============================================================================
 
 """
-Version of the dataset format this package reads. Every dataset file carries
-its `dataset_version`; the loaders refuse a dataset of another version.
+Version of the dataset format this package reads. Each dataset file stores its
+`dataset_version`. The loaders refuse a dataset of another version.
 """
 const DATASET_VERSION = 2
 
 """
-Name of the DataDep of the core pack, and the folder name it is cached under
-inside DataDeps' storage (`~/.julia/scratchspaces/<uuid>/datadeps/` by default).
-The version is part of the name, so a dataset downloaded for an older format
-is not mistaken for this one.
+Name of the core-pack DataDep. DataDeps caches it under
+`~/.julia/scratchspaces/<uuid>/datadeps/` by default. The version is part of the
+name, so a dataset for an older format is not used by mistake.
 """
 const DATA_DEP_NAME = "GREB-input-data-v$DATASET_VERSION"
 
 """
-Release tag, and for each pack the asset name, size and SHA256 of the published
-archive. The packs are built from a validated `greb_input_data/` tree with
-`tools/dataset/package_dataset.jl`, which also prints the `DATA_PACKS` block.
+Release tag. For each pack, the asset name, size and SHA256 of its archive.
+`tools/dataset/package_dataset.jl` builds the packs from a validated
+`greb_input_data/` tree. It also prints the `DATA_PACKS` block.
 
-`core` is what a default run needs. The optional packs add: `era` the
-ERA-Interim climatology (`dataset = :era`), `cmip5` the CMIP5 RCP8.5 anomalies,
-`enso` the El Nino and La Nina anomalies, `solar` the paleo and orbital solar
-tables.
+- `core`: needed by a default run.
+- `era`: the ERA-Interim climatology (`dataset = :era`).
+- `cmip5`: the CMIP5 RCP8.5 anomalies.
+- `enso`: the El Nino and La Nina anomalies.
+- `solar`: the paleo and orbital solar tables.
 """
 const DATA_RELEASE_TAG = "data-v2"
 const DATA_PACKS = (
@@ -114,16 +114,21 @@ Return the directory holding the JLD2 input dataset, resolving in this order:
 Pass `allow_download = false` to stop after step 4 and return `nothing` when no
 dataset is available locally.
 
-The first download (step 5) asks once: "Download the whole dataset (321 MB)?".
-Yes fetches all five packs without further questions. No fetches the core pack
-only (103 MB), which is enough for a default run, after DataDeps' usual question
-for that pack; a run that later needs an optional pack (the ERA climatology, the
-anomalies of an experiment, the orbital solar tables) stops with an error that
-names the pack, and [`download_greb_pack`](@ref) asks for and adds it. With
-`ENV["DATADEPS_ALWAYS_ACCEPT"] = "true"` nothing is asked and everything is
-fetched. `packs = :core` skips the question and fetches the core pack only.
-A dataset that is already downloaded, or in a folder of your own (steps 1 to 4),
-is never extended.
+The first download (step 5) asks once: "Download the whole dataset (321 MB)?"
+
+| Answer | Result |
+|:-------|:-------|
+| Yes | Fetches all five packs. |
+| No | Fetches the core pack only (103 MB). This is enough for a default run. |
+
+A run that needs an optional pack stops with an error. The error names the pack. 
+[`download_greb_pack`](@ref) asks for it and adds it. Optional packs are the ERA climatology, 
+the anomalies of an experiment, and the orbital solar tables.
+
+With `ENV["DATADEPS_ALWAYS_ACCEPT"] = "true"`, nothing is asked and all packs are fetched. 
+`packs = :core` fetches the core pack only and asks nothing.
+
+A dataset that is already downloaded, or one in a folder you chose (steps 1 to 4), is never extended.
 
 The result is a plain path, suitable for [`load_climatology`](@ref) and
 `greb_model!`'s `jld2_dir`:
@@ -138,13 +143,13 @@ function greb_data_dir(path::Union{Nothing,AbstractString}=nothing;
         allow_download::Bool=true, packs::Symbol=:all)
     _check_option(:packs, packs, (:all, :core))
     if path !== nothing && !isempty(path)
-        isdir(path) || throw(ArgumentError("GREB dataset directory not found: $path"))
+        isdir(path) || throw(ArgumentError(_msg("D1", "dataset directory not found: $path")))
         return String(path)
     end
 
     env = get(ENV, "GREB_DATA", "")
     if !isempty(env)
-        isdir(env) || throw(ArgumentError("GREB_DATA points at a directory that does not exist: $env"))
+        isdir(env) || throw(ArgumentError(_msg("D1", "GREB_DATA points at a directory that does not exist: $env")))
         return env
     end
 
@@ -218,8 +223,8 @@ function download_greb_pack(pack::Symbol; dir::Union{Nothing,AbstractString}=not
         dest = joinpath(target, file)
         isfile(dest) && continue
         isfile(joinpath(source, file)) ||
-            error("the downloaded pack :$pack lacks $file (looked in $source). " *
-                  "Remove that folder and call download_greb_pack(:$pack) again")
+            error(_msg("D3", "pack :$pack is incomplete: no $file in $source. " *
+                  "Delete that folder and run download_greb_pack(:$pack)"))
         mkpath(dirname(dest))
         cp(joinpath(source, file), dest)
     end
