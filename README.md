@@ -10,7 +10,8 @@
 
 A Julia translation of the **Globally Resolved Energy Balance (GREB)** climate model, originally developed by Dietmar Dommenget and colleagues at Monash University.
 
-GREBClimate is a **Julia package**: you call it from a script or the REPL, and nothing is held as module-global state. A plotting toolbox (`viz/`) and an interactive [Pluto.jl](https://github.com/fonsp/Pluto.jl) notebook ship alongside it. The full guide is in the **[documentation](https://EnvDroneSense.github.io/GREBClimate.jl/stable/)**.
+GREBClimate is a **Julia package**: you call it from a script or the REPL. 
+A plotting toolbox (`viz/`) and an interactive [Pluto.jl](https://github.com/fonsp/Pluto.jl) notebook ship alongside it. The full guide is in the **[documentation](https://EnvDroneSense.github.io/GREBClimate.jl/stable/)**.
 
 ## Table of Contents
 
@@ -27,16 +28,16 @@ GREBClimate is a **Julia package**: you call it from a script or the REPL, and n
 
 ## About the Model
 
-GREB is a conceptual climate model that simulates the global energy balance on a **3.75° × 3.75°** grid (96 longitudes × 48 latitudes). It uses a **12-hour time step** with **30-minute sub-steps** for atmospheric transport (730 steps per simulated year). The atmospheric circulation, clouds and ocean mixed-layer depth are taken from observed climatology, which keeps it fast enough for long runs and many experiments. This package is a translation of the original Fortran90 code.
+GREB is a conceptual climate model that simulates the global energy balance on a **3.75° × 3.75°** grid (96 longitudes × 48 latitudes). It uses a **12-hour time step** with **30-minute sub-steps** for atmospheric transport (730 steps per simulated year). The atmospheric circulation, clouds and ocean mixed-layer depth are taken from observed climatology. This package is a translation of the original Fortran90 code.
 
 ## Features
 
 - **40+ experiments**: CO₂ scaling, IPCC RCP and SSP scenarios, a historical CO₂ hindcast, your own CO₂ trajectory, solar, orbital and paleoclimate forcing, and ENSO and regional-CO₂ runs ([experiment list](https://EnvDroneSense.github.io/GREBClimate.jl/stable/configuration/#Presets))
 - **Deconstruction experiments**: switch individual feedback processes off to isolate their role in the mean climate or the 2×CO₂ response ([switches](https://EnvDroneSense.github.io/GREBClimate.jl/stable/configuration/))
 - **Two climatologies**: NCEP and ERA-Interim
-- **Ensembles**: run many configurations side by side with `run_ensemble`, each member identical to its own single run
+- **Ensembles** (experimental): run many configurations side by side with `run_ensemble`, each member identical to its own single run
 - **Fast**: SIMD-vectorized physics. The temperature and humidity transport run concurrently with `julia -t 2,0`
-- **Enzyme support (optional)**: the radiation, hydrology and sea-ice kernels use plain loops so that [Enzyme](https://github.com/EnzymeAD/Enzyme.jl) can differentiate them. The derivative rules for the fast `log`/`exp` load only when Enzyme is loaded
+- **Enzyme support (optional)**: the model has been adapted so that [Enzyme](https://github.com/EnzymeAD/Enzyme.jl) can differentiate it. The derivative rules for the fast `log`/`exp` load only when Enzyme is loaded
 - **Plots and notebook**: maps, time series, seasonal cycles, zonal means, Hovmöller diagrams, run comparisons, animations and building blocks for your own plots ([guide](https://EnvDroneSense.github.io/GREBClimate.jl/stable/viz/))
 
 ## 🚀 Quick Start
@@ -88,8 +89,8 @@ The layout, the loading rules and how to regenerate the data are in [Input data]
 using GREBClimate
 
 dir    = greb_data_dir()
-fields = load_climatology(dir; dataset=:ncep)            # returns the data; pass it on
-cfg    = preset(:co2_double)                            # preset_names() lists them all
+fields = load_climatology(dir; dataset=:ncep)     # returns the data; pass it on
+cfg    = preset(:co2_double)                      # preset_names() lists them all
 result = greb_model!(RunSpec(ctrl=5, scnr=15), cfg; jld2_dir=dir, fields=fields)
 ```
 
@@ -103,7 +104,7 @@ A run has three phases, in years:
 
 `result.ctrl` and `result.scnr` are vectors of monthly means, each a `NamedTuple` of 96×48 fields (`Ts, Ta, To, q, albedo, ice, precip, evap, qcrcl, sw, lw, qlat, qsens, olr, lwdown`). `result.scnr` is an **anomaly** against the control's final year, except for the orbital experiments and runs with `ctrl=0`. `global_mean(rec.Ts)` gives an area-weighted global mean, and `run_ensemble` runs a list of configurations side by side.
 
-The [Tutorial](https://EnvDroneSense.github.io/GREBClimate.jl/stable/tutorial/) covers configuration switches, experiment keywords, reading the results, ensembles and run checks. Two scripts show the steps: [`examples/quickstart.jl`](examples/quickstart.jl) and [`examples/feedback_deconstruction.jl`](examples/feedback_deconstruction.jl). The second script asks which processes carry the warming of a doubled CO2. The [Examples](https://EnvDroneSense.github.io/GREBClimate.jl/stable/examples/) page shows their output.
+The [Tutorial](https://EnvDroneSense.github.io/GREBClimate.jl/stable/tutorial/) covers configuration switches, experiment keywords, reading the results, ensembles and run checks. The [Ensembles](https://EnvDroneSense.github.io/GREBClimate.jl/stable/ensemble/) page covers `run_ensemble`, which is experimental. Two scripts show the steps: [`examples/quickstart.jl`](examples/quickstart.jl) and [`examples/feedback_deconstruction.jl`](examples/feedback_deconstruction.jl). The second script asks which processes carry the warming of a doubled CO2. The [Examples](https://EnvDroneSense.github.io/GREBClimate.jl/stable/examples/) page shows their output.
 
 Experiments that run the model many times, such as the effective climate sensitivity and the CO2 sweep, are in the separate repository [GREBExperiments](https://github.com/EnvDroneSense/GREBExperiments). It uses this package as a dependency.
 

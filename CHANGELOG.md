@@ -24,6 +24,14 @@ An entry outside "Changes to model results" leaves results unchanged.
 - A scenario year that is not in the CO2 table now gives an `ArgumentError`
   from `greb_model!`, before the spin-up. Before, it was an `ErrorException`
   with the same message.
+- Bad input that `greb_model!` found with `error` now gives an `ArgumentError`:
+  a `z_topo` that holds ocean depth, a mixed-layer depth of 0 or less, and a
+  boundary anomaly that is not loaded.
+- A run now stops with an `ErrorException` at the first year with a non-finite
+  global mean `Ts`. Before, it ran to the end and returned NaN. Runs with
+  `allow_uninitialized=true` are not checked.
+- `greb_model!` now refuses `Stored` corrections when the loaded `fields` hold
+  none and no `jld2_dir` is given. Before, the run used zero corrections.
 
 ### Changes to model results
 
@@ -42,11 +50,22 @@ An entry outside "Changes to model results" leaves results unchanged.
 
 - `CITATION.cff`: how to cite the package.
 
+### Changes
+
+- Error messages use one form, `<subject>: got <value>, expected <rule>`. Seven
+  hard errors start with a code (`[D1]`, `[R2]`, ...) that has an entry on the
+  new Troubleshooting page. A NaN or Inf in a dataset table is counted and its
+  first index named. `ctrl = 0` with `output = :anomaly` logs a warning.
+  `BoundaryAnomaly` without `jld2_dir` is an `ArgumentError`.
+
 ### Documentation
 
 - The Tutorial has a section "Extreme inputs can diverge": the input regions
   that give NaN without a warning, the tested safe values, and what the
   `RangeCheck` limits mean.
+- A Troubleshooting page lists the error codes with cause and fix.
+- An Ensembles page (marked experimental) holds the `run_ensemble` keywords, memory
+  use and cautions. The docstring and the Tutorial section are shorter.
 
 ## [2.4.0] - 2026-11-21
 

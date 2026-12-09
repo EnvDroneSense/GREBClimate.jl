@@ -26,6 +26,7 @@ makedocs(
         "Tutorial" => [
             "Steps of a run" => "tutorial.md",
             "Examples" => "examples.md",
+            "Ensembles (experimental)" => "ensemble.md",
         ],
         "Input data" => "data.md",
         "Model overview" => "model.md",
@@ -37,6 +38,7 @@ makedocs(
             "Interpretation" => "viz/interpreting.md",
         ],
         "Configuration" => "configuration.md",
+        "Troubleshooting" => "troubleshooting.md",
         "Developer tools" => [
             "Overview" => "dev/index.md",
             "Dataset tools" => "dev/dataset_tools.md",

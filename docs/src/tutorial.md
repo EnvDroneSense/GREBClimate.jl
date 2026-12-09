@@ -145,9 +145,7 @@ The [Plots and notebook](@ref) page shows how to plot a result.
 
 ## 5. Run many configurations
 
-[`run_ensemble`](@ref) runs a list of configs side by side. It returns one entry for each config, in the same order. Each member gives exactly the result it would give when run alone.
-
-The function that you pass first runs on each result inside its task. Only the value that this function returns is kept.
+[`run_ensemble`](@ref) runs a list of configs side by side. It returns one entry for each config, in the same order. The function is experimental. The [Ensembles](ensemble.md) page has the keywords, the memory use and the cautions.
 
 ```julia
 configs = [preset(:co2_double; hydrology = (evaporation = e,))
@@ -159,12 +157,6 @@ end
 ```
 
 Start Julia with several threads, for example `julia -t 8,0`. The members then run in parallel.
-
-`ntasks` sets how many members run at once. The default is the number of threads.
-
-Each task uses its own copy of `fields`. Each copy takes about 370 MB.
-
-A member whose physics differs from the default needs its own spin-up. The default is `SpinUp(3)`. The stored corrections fit only one configuration.
 
 ## 6. Check a run
 
@@ -184,8 +176,8 @@ check.seen                    # lowest and highest value of each field
 
 ## Extreme inputs can diverge
 
-!!! warning "A run can fail without an error"
-    Some valid inputs make the model heat without limit. `Ts` then becomes NaN. The run does not stop and does not warn. For unusual inputs, check the run yourself with `RangeCheck` (section 6).
+!!! warning "A finite run can still be wrong"
+    Some valid inputs make the model heat without limit. `Ts` then becomes NaN, and the run stops at the end of that year with error [R2](@ref "R2 - Run diverged"). A run can also leave the physical range and stay finite: for unusual inputs, check the run yourself with `RangeCheck` (section 6).
 
 The model does not restrict its inputs. You can push it to extremes.
 

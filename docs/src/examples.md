@@ -42,7 +42,7 @@ The `--data-free` option runs the script on empty fields (needs no dataset). It 
 
 ## Feedback deconstruction
 
-The script runs doubled CO2 twice. The first run uses the full model. The second run switches off each process in turn. It uses [`run_ensemble`](@ref) to run the members side by side.
+The script runs doubled CO2 twice. The first run uses the full model. The second run switches off each process in turn. It uses [`run_ensemble`](@ref) (experimental, see [Ensembles](ensemble.md)) to run the members side by side.
 
 The script prints the warming of the last scenario year for each member. It writes the table to `examples/out/feedback_deconstruction.csv` (git-ignored).
 
@@ -66,6 +66,7 @@ It takes about a minute with 4 threads. Members with different physics get their
 
 | Page | Holds |
 |:-----|:------|
-| [Tutorial](tutorial.md) | The steps of a run, configuration switches, experiment keywords, results, ensembles |
+| [Tutorial](tutorial.md) | The steps of a run, configuration switches, experiment keywords, results, a short ensemble |
+| [Ensembles](ensemble.md) | `run_ensemble` (experimental): keywords, memory, cautions |
 | [Configuration](configuration.md) | Every `Config` part and its options |
 | [Plots and notebook](viz/index.md) | The `viz/` toolbox that draws a result |

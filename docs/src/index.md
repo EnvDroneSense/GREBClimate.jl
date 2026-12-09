@@ -27,9 +27,11 @@ The model needs a 439 MB input dataset (a 321 MB download), which [`greb_data_di
 | Page | Read it to |
 |:-----|:-----------|
 | [Tutorial](@ref) | Load the data, set up an experiment, run it, and read the result. |
+| [Ensembles](@ref) | Run many configurations side by side (experimental). |
 | [Input data](@ref) | Find out where the dataset comes from, how the model finds it, and how it is laid out. |
 | [Model overview](@ref) | Learn what the model computes and how a run is structured. |
 | [Time and calendar](@ref) | Learn the model calendar and the time value of a run. Learn what the time system does not do yet. |
 | [Plots and notebook](@ref) | Use the `viz/` plotting toolbox, read the plots, and use the Pluto explorer. |
 | [Configuration](@ref) | Learn the parts of a configuration, their options, and the experiment presets. |
+| [Troubleshooting](@ref) | Help page for some of the error codes |
 | [API Reference](@ref) | Look up every exported function and type. |
