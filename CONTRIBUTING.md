@@ -139,7 +139,7 @@ GREBClimate.jl is a Julia translation. The model itself is the work of the GREB 
 - **Janine Flöter** - original GREB model
 - **Tobias Bayr** - GREB development
 - **Christian Stassen** - hydrological cycle (MSCM)
-- **Kerry Nice, Mike Rezny, Dietmar Kasang** - Monash Simple Climate Model experiments and database
+- **Kerry Nice, Mike Rezny, Dieter Kasang** - Monash Simple Climate Model experiments and database
 
 To cite the model, use [CITATION.cff](CITATION.cff).
 

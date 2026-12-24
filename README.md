@@ -133,7 +133,7 @@ Bug reports and contributions are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) co
 
 2. **Stassen, C., Dommenget, D., and Loveday, N. (2019)**. A hydrological cycle model for the Globally Resolved Energy Balance (GREB) model v1.0. *Geoscientific Model Development*, 12, 425-440. [doi:10.5194/gmd-12-425-2019](https://doi.org/10.5194/gmd-12-425-2019)
 
-3. **Dommenget, D., Nice, K., Bayr, T., Kasang, D., Stassen, C., and Rezny, M. (2019)**. The Monash Simple Climate Model Experiments: An interactive database of the mean climate, climate change and scenarios simulations. *Geoscientific Model Development*, 12, 2155-2179. [doi:10.5194/gmd-12-2155-2019](https://doi.org/10.5194/gmd-12-2155-2019)
+3. **Dommenget, D., Nice, K., Bayr, T., Kasang, D., Stassen, C., and Rezny, M. (2019)**. The Monash Simple Climate Model experiments (MSCM-DB v1.0): an interactive database of mean climate, climate change, and scenario simulations. *Geoscientific Model Development*, 12, 2155-2179. [doi:10.5194/gmd-12-2155-2019](https://doi.org/10.5194/gmd-12-2155-2019)
 
 ### Original GREB Model
 - [Monash University GREB Homepage](https://users.monash.edu.au/~dietmard/content/GREB/code.html)
