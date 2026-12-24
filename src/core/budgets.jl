@@ -166,15 +166,34 @@ Lowest and highest value of `A` and the number of cells outside `lower..upper`.
 A NaN fails both comparisons, so it counts as outside; the extremes skip it.
 """
 function _range(A::AbstractMatrix{Float32}, lower::Float32, upper::Float32)
-    lo, hi, outside = Inf32, -Inf32, 0
-    @turbo for i in eachindex(A)
-        x = A[i]
-        lo = min(lo, x)
-        hi = max(hi, x)
-        outside += !((lower <= x) & (x <= upper))
+    # 16 separate results vectorize without fast-math; `min`/`max` under `@turbo` mishandle NaN
+    lanes = Val(16)
+    lo = ntuple(_ -> Inf32, lanes)
+    hi = ntuple(_ -> -Inf32, lanes)
+    count = ntuple(_ -> Int32(0), lanes)
+    s = firstindex(A) - 1
+    while s + 16 <= lastindex(A)
+        x = _lane_load(A, s, lanes)
+        lo = map(_smaller, x, lo)
+        hi = map(_larger, x, hi)
+        count = map((v, n) -> n + Int32(!(lower <= v <= upper)), x, count)
+        s += 16
     end
-    return lo, hi, outside
+    lowest, highest, outside = foldr(_smaller, lo), foldr(_larger, hi), Int(sum(count))
+    @inbounds for i in s+1:lastindex(A)
+        x = A[i]
+        lowest = _smaller(x, lowest)
+        highest = _larger(x, highest)
+        outside += !(lower <= x <= upper)
+    end
+    return lowest, highest, outside
 end
+
+# A NaN fails the comparison, so the second argument stays
+@inline _smaller(x, lo) = ifelse(x < lo, x, lo)
+@inline _larger(x, hi) = ifelse(x > hi, x, hi)
+# Separate function: a closure over the reassigned `s` of `_range` would allocate
+@inline _lane_load(A, s, ::Val{N}) where {N} = ntuple(i -> (@inbounds A[s+i]), Val(N))
 
 function (c::RangeCheck)(point::Symbol, view)
     point === :after_step || return nothing

@@ -110,6 +110,11 @@ end
     nan = RangeCheck()
     nan(:after_step, step_view(1; To=NaN))
     @test !in_range(nan) && nan.first.field === :To
+    @test nan.seen.To == (Inf32, -Inf32)    # the extremes skip NaN
+    mixed = step_view(1)
+    mixed.To[3, 5], mixed.To[4, 5] = NaN32, 290.0f0
+    nan(:after_step, mixed)
+    @test nan.seen.To == (285.0f0, 290.0f0)
     narrow = RangeCheck(Ts=(285, 300))
     narrow(:after_step, step_view(1))
     @test narrow.first.field === :Ts && narrow.first.value == 280.0f0
