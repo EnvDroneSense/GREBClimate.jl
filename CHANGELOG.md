@@ -58,8 +58,14 @@ An entry outside "Changes to model results" leaves results unchanged.
   first index named. `ctrl = 0` with `output = :anomaly` logs a warning.
   `BoundaryAnomaly` without `jld2_dir` is an `ArgumentError`.
 
+### Fixes
+
+- `RangeCheck` reports the correct lowest and highest values when a field holds
+  NaN.
+
 ### Documentation
 
+- The `/dev/` docs site is built from the `dev` branch.
 - The Tutorial has a section "Extreme inputs can diverge": the input regions
   that give NaN without a warning, the tested safe values, and what the
   `RangeCheck` limits mean.

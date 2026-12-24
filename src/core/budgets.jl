@@ -166,15 +166,43 @@ Lowest and highest value of `A` and the number of cells outside `lower..upper`.
 A NaN fails both comparisons, so it counts as outside; the extremes skip it.
 """
 function _range(A::AbstractMatrix{Float32}, lower::Float32, upper::Float32)
-    lo, hi, outside = Inf32, -Inf32, 0
-    @turbo for i in eachindex(A)
+    # 16 separate results vectorize without fast-math; `min`/`max` under `@turbo` mishandle NaN
+    lanes = Val(16)
+    lo = ntuple(_ -> Inf32, lanes)
+    hi = ntuple(_ -> -Inf32, lanes)
+    out = ntuple(_ -> Int32(0), lanes)
+    s = firstindex(A) - 1
+    while s + 16 <= lastindex(A)
+        x = _lane_load(A, s, lanes)
+        lo = _lane_min(x, lo)
+        hi = _lane_max(x, hi)
+        out = _lane_outside(x, out, lower, upper)
+        s += 16
+    end
+    a, b, outside = Inf32, -Inf32, Int(sum(out))
+    for y in lo
+        a = ifelse(y < a, y, a)
+    end
+    for y in hi
+        b = ifelse(y > b, y, b)
+    end
+    @inbounds for i in s+1:lastindex(A)
         x = A[i]
-        lo = min(lo, x)
-        hi = max(hi, x)
+        a = ifelse(x < a, x, a)
+        b = ifelse(x > b, x, b)
         outside += !((lower <= x) & (x <= upper))
     end
-    return lo, hi, outside
+    return a, b, outside
 end
+
+# Separate functions: closures over the reassigned locals of `_range` would allocate
+@inline _lane_load(A, s, ::Val{N}) where {N} = ntuple(i -> (@inbounds A[s+i]), Val(N))
+@inline _lane_min(x::NTuple{N,Float32}, lo::NTuple{N,Float32}) where {N} =
+    ntuple(i -> ifelse(x[i] < lo[i], x[i], lo[i]), Val(N))
+@inline _lane_max(x::NTuple{N,Float32}, hi::NTuple{N,Float32}) where {N} =
+    ntuple(i -> ifelse(x[i] > hi[i], x[i], hi[i]), Val(N))
+@inline _lane_outside(x::NTuple{N,Float32}, n::NTuple{N,Int32}, l::Float32, u::Float32) where {N} =
+    ntuple(i -> n[i] + Int32(!((l <= x[i]) & (x[i] <= u))), Val(N))
 
 function (c::RangeCheck)(point::Symbol, view)
     point === :after_step || return nothing
